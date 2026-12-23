@@ -31,6 +31,14 @@ function save(onlyCore) {
   });
 }
 
+// Ảnh bill để riêng, không gộp vào hàng chờ, để lưu đơn vẫn nhanh khi mất mạng lâu
+function kv(mode, fn) {
+  return new Promise(function (ok, no) { var t = DB.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = function () { ok(r && r.result); }; t.onerror = t.onabort = function () { no(new Error('Máy không lưu được ảnh. Kiểm tra bộ nhớ điện thoại.')); }; });
+}
+function billPut(id, img) { return kv('readwrite', function (s) { return s.put(img, 'bill:' + id); }); }
+function billGet(id) { return kv('readonly', function (s) { return s.get('bill:' + id); }); }
+function billDel(id) { return kv('readwrite', function (s) { return s.delete('bill:' + id); }).catch(function () {}); }
+
 /* ---- Tiện ích ---- */
 function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function num(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
@@ -100,6 +108,7 @@ function applyLocal(o) {
   else if (o.t === 'order.void' && ORD[d.id]) { ORD[d.id].st = 'huy'; ORD[d.id].why = d.why; }
   else if (o.t === 'order.confirm' && ORD[d.id] && ORD[d.id].st === 'cho') ORD[d.id].st = 'ok';
   else if (o.t === 'order.test' && ORD[d.id]) ORD[d.id].test = d.test;
+  else if (o.t === 'bill.add') { if (ORD[d.id]) ORD[d.id].bill = 1; }
   else if (o.t === 'shift.close') {
     var k = d.date + '_' + S.user.id + (d.test ? '_thu' : '');
     S.closings = S.closings.filter(function (c) { return c.key !== k; }).concat([{ key: k, date: d.date, sid: S.user.id, seller: S.user.name, float: d.float, cash: d.cash, counted: d.counted, diff: d.counted - d.float - d.cash, note: d.note, test: d.test }]);
@@ -142,6 +151,7 @@ function takeResults(r, sent) {
   r.results.forEach(function (x) {
     var o = sent.find(function (y) { return y.id === x.id; });
     QUEUE = QUEUE.filter(function (y) { return y.id !== x.id; });
+    if (x.ok && o && o.t === 'bill.add') billDel(o.d.id);
     if (!x.ok && o) { FAILED.push({ op: o, error: x.error, at: Date.now() }); }
   });
 }
@@ -150,8 +160,12 @@ async function sync() {
   if (NET.busy) { NET.again = true; return; }
   NET.busy = true; NET.again = false; paintNet();
   try {
-    var sent = QUEUE.slice(0, 25);
-    var r = await call({ a: 'sync', token: S.token, device: S.device, ops: sent, since: S.rev, pv: S.pv });
+    var sent = [], pics = 0, body = [];
+    for (var i = 0; i < QUEUE.length && sent.length < 25; i++) {
+      var o = QUEUE[i]; if (o.t === 'bill.add' && ++pics > 2) break;
+      sent.push(o); body.push(o.t === 'bill.add' ? { id: o.id, t: o.t, d: { id: o.d.id, img: await billGet(o.d.id) } } : o);
+    }
+    var r = await call({ a: 'sync', token: S.token, device: S.device, ops: body, since: S.rev, pv: S.pv });
     takeResults(r, sent); applyPull(r); await save();
     if (QUEUE.length) NET.again = true;
   } catch (e) {

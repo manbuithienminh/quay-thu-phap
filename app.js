@@ -147,12 +147,13 @@ function sheetCart() {
     (c.total ? '<div class="hang"><button class="btn muc" data-a="cash">Tiền mặt</button><button class="btn" data-a="transfer">Chuyển khoản</button></div>' : '<button class="btn full" data-a="gift">Ghi nhận tặng</button>') +
     '<div class="hang"><button class="btn phu nho" data-a="clearCart">Xoá đơn này</button><button class="btn phu nho" data-a="dong">Chọn thêm món</button></div>', 'cart');
 }
-async function finish(m) {
+async function finish(m, img) {
   if (finish.busy) return; finish.busy = 1;
   try {
     var c = cartTotal(), id = S.cartId || newOrderId(), at = Date.now();
     var ops = [op('order.add', { id: id, at: at, date: S.editing && ORD[S.editing] ? ORD[S.editing].date : bizDay(at), lines: S.cart, disc: c.disc, m: m, note: S.cartNote, test: S.settings.test, from: S.editing })];
     if (S.editing) ops.push(op('order.void', { id: S.editing, why: 'Sửa thành đơn ' + id }));
+    if (img) { await billPut(id, img); ops.push(op('bill.add', { id: id })); }
     var old = { cart: S.cart, disc: S.disc, cartNote: S.cartNote, cartId: id, editing: S.editing };
     S.cart = []; S.disc = 0; S.cartNote = ''; S.cartId = ''; S.editing = '';
     try { await enqueue(ops); } catch (e) { Object.assign(S, old); throw e; }
@@ -168,7 +169,7 @@ function dayOptions(sel, all) {
 }
 function orderRow(o) {
   var q = QUEUE.some(function (x) { return x.d.id === o.id; });
-  return '<button class="' + (o.st === 'huy' ? 'huy' : '') + '" data-a="order" data-v="' + esc(o.id) + '"><span class="gt"><b>' + esc(o.lines.map(function (l) { return l.n + (l.s ? ' ' + l.s : '') + (l.q > 1 ? ' x' + l.q : ''); }).join(', ')) + '</b><small>' + hm(o.at) + ', ' + esc(o.id) + (isMgr() ? ', ' + esc(o.seller) : '') + (q ? ', chờ gửi' : '') + '</small></span><span class="ph">' + (o.total ? vnd(o.total) : 'Tặng') + '<small class="tt-' + o.st + '">' + (o.st === 'ok' ? PAY_TEN[o.m] : ST_TEN[o.st]) + '</small></span></button>';
+  return '<button class="' + (o.st === 'huy' ? 'huy' : '') + '" data-a="order" data-v="' + esc(o.id) + '"><span class="gt"><b>' + esc(o.lines.map(function (l) { return l.n + (l.s ? ' ' + l.s : '') + (l.q > 1 ? ' x' + l.q : ''); }).join(', ')) + '</b><small>' + hm(o.at) + ', ' + esc(o.id) + (isMgr() ? ', ' + esc(o.seller) : '') + (q ? ', chờ gửi' : '') + (o.m === 'ck' && o.st !== 'huy' && S.settings.bill ? (o.bill ? ', có bill' : ', chưa có bill') : '') + '</small></span><span class="ph">' + (o.total ? vnd(o.total) : 'Tặng') + '<small class="tt-' + o.st + '">' + (o.st === 'ok' ? PAY_TEN[o.m] : ST_TEN[o.st]) + '</small></span></button>';
 }
 VIEW.don = function () {
   var day = UI.day || bizDay(), all = orders(UI.filter === 'cho' ? null : day).sort(function (a, b) { return b.at - a.at; });
@@ -185,7 +186,8 @@ function orderSheet(id) {
   }).join('') + (o.disc ? '<div><div class="gt">Giảm trên tổng đơn</div><div class="ph">-' + vnd(o.disc) + '</div></div>' : '') + '<div><div class="gt"><b>Thực thu</b><small>' + PAY_TEN[o.m] + '</small></div><div class="ph">' + vnd(o.total) + '<small class="tt-' + o.st + '">' + ST_TEN[o.st] + '</small></div></div></div>' +
     (o.note ? '<p style="margin-top:10px">Ghi chú: ' + esc(o.note) + '</p>' : '') + (o.from ? '<p class="phu-chu">Sửa từ đơn ' + esc(o.from) + '</p>' : '') +
     (o.st === 'huy' ? '<div class="bao do">Đã huỷ' + (o.voidBy ? ' bởi ' + esc(o.voidBy) : '') + ': ' + esc(o.why) + '</div>' : '') +
-    (o.st === 'cho' && isMgr() ? '<button class="btn full" style="margin-top:14px" data-a="confirm" data-v="' + esc(id) + '">Tiền đã về tài khoản</button>' : '') +
+    (o.bill ? '<button class="btn muc full" style="margin-top:14px" data-a="xemBill" data-v="' + esc(id) + '">Xem ảnh bill</button>' : o.m === 'ck' && live && S.settings.bill ? '<button class="btn muc full" style="margin-top:14px" data-a="chupSau" data-v="' + esc(id) + '">' + ico('cam') + 'Chụp bill bổ sung</button>' : '') +
+    (o.st === 'cho' && isMgr() ? '<button class="btn full" style="margin-top:10px" data-a="confirm" data-v="' + esc(id) + '">Tiền đã về tài khoản</button>' : '') +
     (o.st === 'cho' && live ? '<button class="btn phu full" style="margin-top:10px" data-a="reQr" data-v="' + esc(id) + '">Hiện lại mã QR</button>' : '') +
     (live && mine ? '<div class="hang"><button class="btn phu" data-a="editOrder" data-v="' + esc(id) + '">Sửa đơn</button><button class="btn phu" data-a="voidAsk" data-v="' + esc(id) + '">Huỷ đơn</button></div>' : live && isMgr() ? '<div class="hang"><button class="btn phu" data-a="voidAsk" data-v="' + esc(id) + '">Huỷ đơn</button></div>' : '') +
     (isMgr() ? '<div class="hang"><button class="btn phu nho" data-a="flipTest" data-v="' + esc(id) + '">' + (o.test ? 'Chuyển thành đơn thật' : 'Chuyển thành đơn thử') + '</button></div>' : ''));
@@ -328,7 +330,7 @@ function userForm(u) {
 }
 function settingsSheet() {
   var s = S.settings;
-  sheet('Cài đặt', '<form data-f="settings"><h3 class="muc-h">Chế độ</h3>' + check('test', 'Chạy thử, không tính vào doanh số thật', s.test) + '<h3 class="muc-h">Tài khoản nhận tiền</h3><label class="f">Ngân hàng<select name="bank"><option value="">Chưa chọn</option>' + BANKS.map(function (b) { return '<option value="' + b[0] + '"' + (b[0] === s.bankBin ? ' selected' : '') + '>' + esc(b[1]) + '</option>'; }).join('') + '</select></label>' + f('Số tài khoản', 'acc', s.bankAcc, 'autocomplete="off" autocapitalize="characters"') + f('Tên chủ tài khoản', 'owner', s.bankOwner, 'autocomplete="off"', 'Hiện dưới mã QR để khách kiểm tra') + '<button type="button" class="btn phu full nho" style="margin-top:12px" data-a="testQr">Thử mã 2.000đ với tài khoản đang lưu</button><h3 class="muc-h">Quầy</h3>' + f('Tên quầy', 'stall', s.stall, 'required') + f('Mùa bán', 'season', s.season, 'required', 'Đổi tên khi sang năm mới. Số liệu mùa cũ vẫn nằm trong Sheet') + f('Giờ sang ngày mới', 'cutoff', s.cutoff, 'type="number" min="0" max="8" required', 'Đơn bán sau nửa đêm và trước giờ này tính cho ngày hôm trước, hợp với đêm giao thừa') + '<button class="btn full" style="margin-top:18px">Lưu cài đặt</button></form>');
+  sheet('Cài đặt', '<form data-f="settings"><h3 class="muc-h">Chế độ</h3>' + check('test', 'Chạy thử, không tính vào doanh số thật', s.test) + (s.bill ? check('billReq', 'Bắt buộc chụp bill khi khách chuyển khoản', s.billReq) : '') + '<h3 class="muc-h">Tài khoản nhận tiền</h3><label class="f">Ngân hàng<select name="bank"><option value="">Chưa chọn</option>' + BANKS.map(function (b) { return '<option value="' + b[0] + '"' + (b[0] === s.bankBin ? ' selected' : '') + '>' + esc(b[1]) + '</option>'; }).join('') + '</select></label>' + f('Số tài khoản', 'acc', s.bankAcc, 'autocomplete="off" autocapitalize="characters"') + f('Tên chủ tài khoản', 'owner', s.bankOwner, 'autocomplete="off"', 'Hiện dưới mã QR để khách kiểm tra') + '<button type="button" class="btn phu full nho" style="margin-top:12px" data-a="testQr">Thử mã 2.000đ với tài khoản đang lưu</button><h3 class="muc-h">Quầy</h3>' + f('Tên quầy', 'stall', s.stall, 'required') + f('Mùa bán', 'season', s.season, 'required', 'Đổi tên khi sang năm mới. Số liệu mùa cũ vẫn nằm trong Sheet') + f('Giờ sang ngày mới', 'cutoff', s.cutoff, 'type="number" min="0" max="8" required', 'Đơn bán sau nửa đêm và trước giờ này tính cho ngày hôm trước, hợp với đêm giao thừa') + '<button class="btn full" style="margin-top:18px">Lưu cài đặt</button></form>');
 }
 
 /* ================= Quét QR ================= */
@@ -428,7 +430,7 @@ var A = {
   },
   syncNow: function () { closeSheet(); sync(); },
   retryFail: async function (e) { var x = FAILED.splice(+e.dataset.v, 1)[0]; x.op.id = uid(); await enqueue([x.op]); closeSheet(); },
-  dropFail: async function (e) { if (!confirm('Bỏ hẳn thao tác này? Nó sẽ không được ghi vào Sheet.')) return; var x = FAILED.splice(+e.dataset.v, 1)[0]; if (x.op.t === 'order.add') delete ORD[x.op.d.id]; await save(); A.net(); },
+  dropFail: async function (e) { if (!confirm('Bỏ hẳn thao tác này? Nó sẽ không được ghi vào Sheet.')) return; var x = FAILED.splice(+e.dataset.v, 1)[0]; if (x.op.t === 'order.add') delete ORD[x.op.d.id]; if (x.op.t === 'bill.add') { billDel(x.op.d.id); if (ORD[x.op.d.id]) ORD[x.op.d.id].bill = 0; } await save(); A.net(); },
 
   scanInvite: function () { scan('Quét mã mời', '', function (t) { var a = parseLink(t); if (!a) { $('#scanmsg').textContent = 'Đây không phải mã mời của app.'; return; } beep(); closeSheet(1); setApi(a); }); },
   retryLogin: function () { showLogin(S.user && S.user.id); },
@@ -465,8 +467,22 @@ var A = {
     var t = cartTotal().total, o = [t]; [1e4, 2e4, 5e4, 1e5, 2e5, 5e5].forEach(function (b) { var v = Math.ceil(t / b) * b; if (o.indexOf(v) < 0) o.push(v); });
     sheet('Tiền mặt', '<div class="lieng"><span>Cần thu</span><strong>' + vnd(t) + '</strong></div><form data-f="cash">' + fm('Khách đưa', 'given', 0, 'Để trống nếu khách đưa đủ', 'to') + '<div class="nhanh">' + o.sort(function (a, b) { return a - b; }).slice(0, 6).map(function (v) { return '<button type="button" class="chip" data-a="fill" data-v="' + v + '">' + (v === t ? 'Vừa đủ' : num(v)) + '</button>'; }).join('') + '</div><p id="thoi" style="font-size:22px;font-weight:700;margin:16px 0;text-align:right">Thối lại 0đ</p><button class="btn full">Đã nhận tiền, lưu đơn</button></form><button class="btn phu full nho" style="margin-top:10px" data-a="cart">Quay lại đơn</button>');
   },
-  transfer: function () { if (!S.cartId && S.settings.bankAcc) { S.cartId = newOrderId(); save(true).catch(function () {}); } payQr(S.cartId, cartTotal().total, '<div class="bao">Nhìn màn hình khách báo chuyển thành công rồi mới bấm. Quản lý sẽ đối soát lại với ngân hàng.</div><button class="btn full" data-a="paid">Khách đã chuyển, lưu đơn</button><button class="btn phu full nho" style="margin-top:10px" data-a="cart">Quay lại đơn</button>'); },
+  transfer: function () { if (!S.cartId && S.settings.bankAcc) { S.cartId = newOrderId(); save(true).catch(function () {}); } payQr(S.cartId, cartTotal().total, (S.settings.bill ? '<button class="btn full" style="margin-top:14px" data-a="chupBill">' + ico('cam') + 'Khách đã chuyển, chụp bill</button>' + (S.settings.billReq ? '' : '<button class="btn phu full nho" style="margin-top:10px" data-a="paid">Lưu đơn, không chụp</button>') : '<div class="bao">Nhìn màn hình khách báo chuyển thành công rồi mới bấm.</div><button class="btn full" data-a="paid">Khách đã chuyển, lưu đơn</button>') + '<button class="btn phu full nho" style="margin-top:10px" data-a="cart">Quay lại đơn</button>'); },
   paid: function () { return finish('ck'); },
+  chupBill: function () { var t = cartTotal().total; chup(S.cartId, t, 'Dùng ảnh, lưu đơn', function (img) { return finish('ck', img); }, 'transfer'); },
+  chupSau: function (e) { var o = ORD[e.dataset.v]; chup(o.id, o.total, 'Lưu ảnh bill', async function (img) { await billPut(o.id, img); await enqueue([op('bill.add', { id: o.id })]); closeSheet(); toast('Đã lưu ảnh bill'); }, 'order'); },
+  chupAnh: function () {
+    var v = $('.cam video'); if (!v || !v.videoWidth) { toast('Camera chưa sẵn sàng, đợi một chút.', 1); return; }
+    chupXong(nho(v, v.videoWidth, v.videoHeight));
+  },
+  chupLai: function () { chupMo(); },
+  chupDung: function () { return UI.chup.ok(UI.chup.img); },
+  xemBill: async function (e) {
+    var o = ORD[e.dataset.v], img = await billGet(o.id);
+    if (!img) { sheet('Bill đơn ' + o.id, '<div class="trong">Đang tải ảnh…</div>'); try { img = (await call({ a: 'bill', token: S.token, id: o.id })).img; } catch (x) { closeSheet(); throw x; } }
+    if (!/^data:image\/jpeg;base64,/.test(img)) throw new Error('Ảnh bill bị lỗi.');
+    sheet('Bill đơn ' + o.id, '<p>Cần khớp: <b>' + vnd(o.total) + '</b>, nội dung <b>' + esc(o.id) + '</b>, lúc ' + hm(o.at) + '</p><img class="bill" src="' + esc(img) + '" alt="Ảnh bill chuyển khoản">' + (o.st === 'cho' && isMgr() ? '<div class="bao">Ảnh có thể làm giả. Xem app ngân hàng thấy tiền về rồi hãy xác nhận.</div><button class="btn full" data-a="confirm" data-v="' + esc(o.id) + '">Tiền đã về tài khoản</button>' : '') + '<button class="btn phu full nho" style="margin-top:10px" data-a="order" data-v="' + esc(o.id) + '">Quay lại đơn</button>');
+  },
   testQr: function () { payQr('THU MA QR', 2000, '<div class="bao">Dùng app ngân hàng khác quét thử, kiểm tra đúng tên chủ tài khoản và số tiền.</div>'); },
 
   order: function (e) { orderSheet(e.dataset.v); },
@@ -506,6 +522,27 @@ var A = {
   copyInvite: async function () { await navigator.clipboard.writeText(inviteLink()); toast('Đã sao chép link mời'); },
   update: function () { navigator.serviceWorker.getRegistration().then(function (r) { if (r && r.waiting) r.waiting.postMessage('update'); }); }
 };
+/* ================= Chụp bill ================= */
+function nho(src, w, h) {
+  var k = Math.min(1, 1280 / Math.max(w, h)), c = document.createElement('canvas'), d; c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  for (var q = .72; q > .25; q -= .12) { d = c.toDataURL('image/jpeg', q); if (d.length < 240000) break; } return d;
+}
+function chup(id, total, label, ok, back) { UI.chup = { id: id, total: total, label: label, ok: ok, back: back }; return chupMo(); }
+function chupDau() { return '<p style="margin-bottom:10px">Chụp rõ số tiền <b>' + vnd(UI.chup.total) + '</b> và nội dung <b>' + esc(UI.chup.id) + '</b></p>'; }
+function chupCuoi() { return '<label class="btn phu full nho" style="margin-top:10px">Chọn ảnh có sẵn<input type="file" accept="image/*" data-c="billFile" hidden></label><button class="btn phu full nho" style="margin-top:10px" data-a="' + UI.chup.back + '" data-v="' + esc(UI.chup.id) + '">Quay lại</button>'; }
+async function chupMo() {
+  sheet('Chụp bill của khách', chupDau() + '<div class="cam doc"><video playsinline muted autoplay></video></div><button class="btn full" style="margin-top:14px" data-a="chupAnh">' + ico('cam') + 'Chụp</button>' + chupCuoi(), 'chup');
+  var me = UI.scan = { on: true }, v = $('.cam video');
+  try {
+    me.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+  } catch (e) { if (me.on) toast('Không mở được camera. Cho phép app dùng camera, hoặc bấm Chọn ảnh có sẵn.', 1); return; }
+  if (!me.on) { me.stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+  v.srcObject = me.stream; v.play().catch(function () {});
+}
+function chupXong(img) {
+  UI.chup.img = img;
+  sheet('Kiểm tra ảnh bill', chupDau() + '<img class="bill" src="' + esc(img) + '" alt="Ảnh bill vừa chụp"><button class="btn full" style="margin-top:14px" data-a="chupDung">' + UI.chup.label + '</button><button class="btn phu full nho" style="margin-top:10px" data-a="chupLai">Chụp lại</button>', 'chup');
+}
 async function setApi(a) {
   if (S.api && S.api !== a && (QUEUE.length || FAILED.length)) { toast('Máy này còn thao tác chưa gửi về Sheet cũ.', 1); return; }
   if (S.api !== a) { S.device = ''; S.seq = 0; S.token = ''; S.user = null; }
@@ -553,10 +590,14 @@ var F = {
   settings: async function (d) {
     var b = BANKS.find(function (x) { return x[0] === d.bank; });
     if (!d.test && S.settings.test && !confirm('Tắt chạy thử và bắt đầu ghi doanh số thật?')) return;
-    await direct('settings.save', { test: d.test ? '1' : '0', bankBin: d.bank, bankName: b ? b[1] : '', bankAcc: d.acc.replace(/\s/g, ''), bankOwner: d.owner, stall: d.stall, season: d.season, cutoff: d.cutoff }); closeSheet(); toast('Đã lưu cài đặt');
+    await direct('settings.save', { test: d.test ? '1' : '0', billReq: d.billReq ? '1' : '0', bankBin: d.bank, bankName: b ? b[1] : '', bankAcc: d.acc.replace(/\s/g, ''), bankOwner: d.owner, stall: d.stall, season: d.season, cutoff: d.cutoff }); closeSheet(); toast('Đã lưu cài đặt');
   }
 };
 var C = {
+  billFile: async function (e) {
+    var f = e.files[0]; if (!f) return; var u = URL.createObjectURL(f), im = new Image(); im.src = u;
+    try { await im.decode(); chupXong(nho(im, im.naturalWidth, im.naturalHeight)); } catch (x) { toast('Không đọc được ảnh này. Thử ảnh khác.', 1); } URL.revokeObjectURL(u);
+  },
   chotDay: function (e) { UI.chotDay = e.value; A.chot(); },
   basis: function (e) { S.settleOpt.basis = e.value; save(true); $('#settle').innerHTML = settleBody(); },
   hy: function (e) { S.settleOpt.hy = e.checked; save(true); $('#settle').innerHTML = settleBody(); }
