@@ -334,8 +334,27 @@ function settingsSheet() {
 /* ================= Quét QR ================= */
 function stopScan() { if (UI.scan) { UI.scan.on = false; if (UI.scan.stream) UI.scan.stream.getTracks().forEach(function (t) { t.stop(); }); UI.scan = null; } }
 var AC;
-function beep() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); var o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 1100; g.gain.value = .12; o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + .09); } catch (e) {} if (navigator.vibrate) navigator.vibrate(40); }
+// iPhone chỉ cho phát âm thanh nếu được mở khoá bằng một cú chạm, nên gọi hàm này khi người bán bấm nút
+function moLoa() {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    if (AC.state !== 'running') AC.resume();
+  } catch (e) {}
+}
+function tone(hz, at, dur, vol) {
+  var o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + at; o.type = 'square'; o.frequency.value = hz;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .004); g.gain.setValueAtTime(vol, t + dur - .012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + .02);
+}
+// Tít cao, gọn như máy quét siêu thị. Quét sai thì hai tiếng trầm
+function beep(bad) {
+  moLoa();
+  try { if (bad) { tone(330, 0, .13, .3); tone(260, .16, .18, .3); } else tone(2700, 0, .11, .35); } catch (e) {}
+  if (navigator.vibrate) navigator.vibrate(bad ? [60, 60, 60] : 40);
+}
 async function scan(title, foot, onCode) {
+  moLoa();
   sheet(title, '<div class="cam"><video playsinline muted autoplay></video></div><p id="scanmsg" style="text-align:center;font-weight:600;padding:14px 0;min-height:52px" aria-live="polite">Đưa mã vào trong khung</p>' + foot, 'scan');
   var me = UI.scan = { on: true }, v = $('.cam video');
   try {
@@ -381,8 +400,8 @@ function scanSell() {
   UI.vuaQuet = '';
   scan('Quét tem', '<div id="scanitem"></div><div id="scanfoot" style="margin-top:12px"></div>', function (t) {
     var m = $('#scanmsg'), c = t.replace(/^TP:/, ''), p = prod(c);
-    if (!p) { m.textContent = 'Mã này không phải tem của quầy.'; return; }
-    if (!p.on) { m.textContent = p.n + ' đã ngừng bán.'; return; }
+    if (!p) { beep(1); m.textContent = 'Mã này không phải tem của quầy.'; return; }
+    if (!p.on) { beep(1); m.textContent = p.n + ' đã ngừng bán.'; return; }
     beep(); addToCart(p); UI.vuaQuet = c; m.textContent = 'Đã thêm. Nhập số lượng hoặc quét món tiếp theo'; scanFoot();
   });
   scanFoot();
