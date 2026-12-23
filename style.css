@@ -94,8 +94,9 @@ nav button.on{color:var(--cham);background:var(--cham-nhat)}
 .huy b{text-decoration:line-through}.huy b,.huy .ph{color:var(--muc2)}
 .tt-cho{color:#8A5200}.tt-ok{color:var(--ngoc)}.tt-huy{color:var(--do)}
 .qty{display:flex;align-items:center;gap:2px}
-.qty button{width:44px;height:44px;border-radius:50%;font-size:22px;font-weight:600;background:var(--cham-nhat);color:var(--cham-dam)}
-.qty input{width:56px;height:46px;text-align:center;font-weight:800;font-size:18px;border:1.5px solid var(--vien);border-radius:14px;background:#fff;margin:0 4px}
+.qty button{width:40px;height:44px;border-radius:14px!important;border-radius:50%;font-size:22px;font-weight:600;background:var(--cham-nhat);color:var(--cham-dam)}
+.qty input{width:48px;height:46px;text-align:center;font-weight:800;font-size:18px;border:1.5px solid var(--vien);border-radius:14px;background:#fff;margin:0 4px}
+.ds>div:has(.xoa){gap:6px;padding-right:8px}.xoa{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--do);flex:none}.xoa:active{background:var(--hong-nhat)}.xoa .ic{width:20px;height:20px}
 .giasua{border-bottom:2px dotted var(--cham);min-height:32px;font-weight:600;color:var(--cham-dam)}
 .f{display:block;margin-top:14px;font-weight:600;font-size:15px}
 .f small{font-weight:500;color:var(--muc2);display:block}

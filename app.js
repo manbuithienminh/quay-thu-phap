@@ -139,7 +139,7 @@ function sheetCart() {
   var c = cartTotal(), off = c.gross - c.total;
   sheet(S.editing ? 'Sửa đơn ' + S.editing : 'Đơn đang lập', '<div class="ds">' + S.cart.map(function (l, i) {
     return '<div><div class="gt"><b>' + esc(l.n) + '</b>' + (l.s ? ' ' + esc(l.s) : '') + (l.t === 'tang' ? '<small>Tặng, tuỳ hỷ bỏ thùng</small>' : '<br><button class="giasua" data-a="price" data-v="' + i + '">' + vnd(l.p) + '</button>' + (l.p !== l.lp ? '<small>Niêm yết ' + vnd(l.lp) + '</small>' : '')) +
-      '</div>' + qtyHtml(l, i, 'qty') + '</div>';
+      '</div>' + qtyHtml(l, i, 'qty') + xoaHtml(l, i, 'xoaMon') + '</div>';
   }).join('') + '</div>' +
     (c.sum ? '<div class="hang"><button class="btn phu nho" data-a="disc">' + (c.disc ? 'Giảm ' + vnd(c.disc) : 'Giảm trên tổng đơn') + '</button><button class="btn phu nho" data-a="note">' + (S.cartNote ? 'Sửa ghi chú' : 'Ghi chú') + '</button></div>' : '') +
     (S.cartNote ? '<p class="phu-chu" style="margin-top:8px">' + esc(S.cartNote) + '</p>' : '') +
@@ -370,9 +370,10 @@ function setQty(i, v) {
 function qtyHtml(l, i, kind) {
   return '<div class="qty"><button data-a="' + kind + '" data-v="' + i + '" data-n="-1" aria-label="Bớt một">−</button><input inputmode="numeric" enterkeyhint="done" maxlength="3" autocomplete="off" data-qty="' + i + '" value="' + l.q + '" aria-label="Số lượng ' + esc(l.n) + '"><button data-a="' + kind + '" data-v="' + i + '" data-n="1" aria-label="Thêm một">+</button></div>';
 }
+function xoaHtml(l, i, a) { return '<button class="xoa" data-a="' + a + '" data-v="' + i + '" aria-label="Xoá ' + esc(l.n + ' ' + l.s) + ' khỏi đơn">' + ico('trash') + '</button>'; }
 function scanFoot() {
   var c = cartTotal(), i = S.cart.findIndex(function (x) { return x.c === UI.vuaQuet; }), l = S.cart[i];
-  $('#scanitem').innerHTML = l ? '<div class="ds"><div><div class="gt"><b>' + esc(l.n) + '</b> ' + esc(l.s) + '<small>' + (l.t === 'tang' ? 'Tặng' : vnd(l.p)) + '</small></div>' + qtyHtml(l, i, 'scanQty') + '</div></div>' : '';
+  $('#scanitem').innerHTML = l ? '<div class="ds"><div><div class="gt"><b>' + esc(l.n) + '</b> ' + esc(l.s) + '<small>' + (l.t === 'tang' ? 'Tặng' : vnd(l.p)) + '</small></div>' + qtyHtml(l, i, 'scanQty') + xoaHtml(l, i, 'scanXoa') + '</div></div>' : '';
   scanTotal();
 }
 function scanTotal() { var c = cartTotal(); $('#scanfoot').innerHTML = '<button class="btn full" data-a="cart">' + (c.n ? 'Xem đơn: ' + c.n + ' món, ' + (c.total ? vnd(c.total) : 'tặng') : 'Xem đơn') + '</button>'; }
@@ -432,6 +433,8 @@ var A = {
   scanSell: scanSell,
   cart: sheetCart,
   qty: function (e) { var i = +e.dataset.v, l = S.cart[i]; l.q += +e.dataset.n; if (l.q < 1) S.cart.splice(i, 1); cartChanged(); sheetCart(); if (!S.cart.length) { S.disc = 0; S.editing = ''; } },
+  xoaMon: function (e) { var l = S.cart.splice(+e.dataset.v, 1)[0]; if (!S.cart.length) { S.disc = 0; S.cartNote = ''; S.editing = ''; } cartChanged(); sheetCart(); toast('Đã xoá ' + l.n + (l.s ? ' ' + l.s : '') + ' khỏi đơn'); },
+  scanXoa: function (e) { var l = S.cart.splice(+e.dataset.v, 1)[0]; UI.vuaQuet = ''; cartChanged(); $('#scanmsg').textContent = 'Đã xoá ' + l.n + '. Quét món tiếp theo'; scanFoot(); },
   scanQty: function (e) { var i = +e.dataset.v, l = S.cart[i], n = l.q + +e.dataset.n; if (n < 1) { S.cart.splice(i, 1); UI.vuaQuet = ''; cartChanged(); $('#scanmsg').textContent = 'Đã bỏ ' + l.n + '. Quét món tiếp theo'; } else setQty(i, n); scanFoot(); },
   price: function (e) { var l = S.cart[+e.dataset.v]; sheet('Giá bán ' + l.n, '<form data-f="price" data-i="' + e.dataset.v + '">' + fm('Giá cho một món', 'p', l.p, 'Niêm yết ' + vnd(l.lp) + '. Gõ 50 hiểu là 50.000', 'to') + '<div class="nhanh">' + [5, 10, 20].map(function (x) { return Math.round(l.lp * (100 - x) / 1e5) * 1000; }).concat([l.lp]).filter(function (v, i, a) { return v > 0 && a.indexOf(v) === i; }).map(function (v) { return '<button type="button" class="chip" data-a="fill" data-v="' + v + '">' + vnd(v) + '</button>'; }).join('') + '</div><button class="btn full" style="margin-top:14px">Dùng giá này</button></form>'); var i = $('#sheets input'); i.focus(); i.select(); },
   disc: function () { var c = cartTotal(); sheet('Giảm trên tổng đơn', '<form data-f="disc">' + fm('Số tiền giảm', 'd', c.disc, 'Tạm tính ' + vnd(c.sum) + '. Để trống là không giảm', 'to') + '<button class="btn full" style="margin-top:14px">Áp dụng</button></form>'); $('#sheets input').focus(); },
