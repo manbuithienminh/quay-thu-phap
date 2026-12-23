@@ -139,7 +139,7 @@ function sheetCart() {
   var c = cartTotal(), off = c.gross - c.total;
   sheet(S.editing ? 'Sửa đơn ' + S.editing : 'Đơn đang lập', '<div class="ds">' + S.cart.map(function (l, i) {
     return '<div><div class="gt"><b>' + esc(l.n) + '</b>' + (l.s ? ' ' + esc(l.s) : '') + (l.t === 'tang' ? '<small>Tặng, tuỳ hỷ bỏ thùng</small>' : '<br><button class="giasua" data-a="price" data-v="' + i + '">' + vnd(l.p) + '</button>' + (l.p !== l.lp ? '<small>Niêm yết ' + vnd(l.lp) + '</small>' : '')) +
-      '</div><div class="qty"><button data-a="qty" data-v="' + i + '" data-n="-1" aria-label="Bớt một">−</button><b>' + l.q + '</b><button data-a="qty" data-v="' + i + '" data-n="1" aria-label="Thêm một">+</button></div></div>';
+      '</div>' + qtyHtml(l, i, 'qty') + '</div>';
   }).join('') + '</div>' +
     (c.sum ? '<div class="hang"><button class="btn phu nho" data-a="disc">' + (c.disc ? 'Giảm ' + vnd(c.disc) : 'Giảm trên tổng đơn') + '</button><button class="btn phu nho" data-a="note">' + (S.cartNote ? 'Sửa ghi chú' : 'Ghi chú') + '</button></div>' : '') +
     (S.cartNote ? '<p class="phu-chu" style="margin-top:8px">' + esc(S.cartNote) + '</p>' : '') +
@@ -347,25 +347,44 @@ async function scan(title, foot, onCode) {
   var cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true }), last = '', lastAt = 0, turn = 0;
   (function loop() {
     if (!me.on) return;
-    if (v.readyState >= 2 && v.videoWidth) {
+    // Đang gõ số lượng thì tạm dừng quét. Gõ xong, tem còn trong khung không bị tính thêm
+    var typing = document.activeElement && document.activeElement.dataset.qty !== undefined;
+    if (typing) lastAt = Date.now();
+    else if (v.readyState >= 2 && v.videoWidth) {
       // Xen kẽ khung rộng và phần giữa phóng gần, để tem nhỏ cũng đọc được
       var side = Math.min(v.videoWidth, v.videoHeight) * (turn++ % 2 ? .45 : 1), z = Math.round(Math.min(560, side)); cv.width = cv.height = z;
       cx.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, z, z);
       var r = jsQR(cx.getImageData(0, 0, z, z).data, z, z, { inversionAttempts: 'dontInvert' }), now = Date.now();
-      if (r && r.data) { if (r.data !== last || now - lastAt > 1800) { last = r.data; lastAt = now; onCode(r.data); } else if (now - lastAt < 1800) { /* cùng một tem vẫn trong khung */ } }
+// Một tem chỉ tính một lần cho tới khi rời khỏi khung hình, giữ yên không bị cộng dồn
+      if (r && r.data) { var again = r.data === last && now - lastAt < 1200; last = r.data; lastAt = now; if (!again) onCode(r.data); }
     }
     setTimeout(loop, 90);
   })();
 }
+function setQty(i, v) {
+  var l = S.cart[i], n = Math.min(999, parseInt(String(v).replace(/\D/g, ''), 10) || 0); if (!l || n < 1) return false;
+  l.q = n; cartChanged(); var p = prod(l.c);
+  if (p && p.track && stockOf(l.c) < n) toast('Trên sổ chỉ còn ' + Math.max(0, stockOf(l.c)) + ' ' + l.n + '. Vẫn bán được, nhớ kiểm lại kho.', 1);
+  return true;
+}
+function qtyHtml(l, i, kind) {
+  return '<div class="qty"><button data-a="' + kind + '" data-v="' + i + '" data-n="-1" aria-label="Bớt một">−</button><input inputmode="numeric" enterkeyhint="done" maxlength="3" autocomplete="off" data-qty="' + i + '" value="' + l.q + '" aria-label="Số lượng ' + esc(l.n) + '"><button data-a="' + kind + '" data-v="' + i + '" data-n="1" aria-label="Thêm một">+</button></div>';
+}
+function scanFoot() {
+  var c = cartTotal(), i = S.cart.findIndex(function (x) { return x.c === UI.vuaQuet; }), l = S.cart[i];
+  $('#scanitem').innerHTML = l ? '<div class="ds"><div><div class="gt"><b>' + esc(l.n) + '</b> ' + esc(l.s) + '<small>' + (l.t === 'tang' ? 'Tặng' : vnd(l.p)) + '</small></div>' + qtyHtml(l, i, 'scanQty') + '</div></div>' : '';
+  scanTotal();
+}
+function scanTotal() { var c = cartTotal(); $('#scanfoot').innerHTML = '<button class="btn full" data-a="cart">' + (c.n ? 'Xem đơn: ' + c.n + ' món, ' + (c.total ? vnd(c.total) : 'tặng') : 'Xem đơn') + '</button>'; }
 function scanSell() {
-  function foot() { var c = cartTotal(); return '<button class="btn full" data-a="cart">' + (c.n ? 'Xem đơn: ' + c.n + ' món, ' + vnd(c.total) : 'Xem đơn') + '</button>'; }
-  scan('Quét tem', '<div id="scanfoot">' + foot() + '</div>', function (t) {
+  UI.vuaQuet = '';
+  scan('Quét tem', '<div id="scanitem"></div><div id="scanfoot" style="margin-top:12px"></div>', function (t) {
     var m = $('#scanmsg'), c = t.replace(/^TP:/, ''), p = prod(c);
     if (!p) { m.textContent = 'Mã này không phải tem của quầy.'; return; }
     if (!p.on) { m.textContent = p.n + ' đã ngừng bán.'; return; }
-    beep(); addToCart(p); var l = S.cart.find(function (x) { return x.c === c; });
-    m.textContent = (p.n + ' ' + p.s).trim() + ', số lượng ' + l.q; $('#scanfoot').innerHTML = foot();
+    beep(); addToCart(p); UI.vuaQuet = c; m.textContent = 'Đã thêm. Nhập số lượng hoặc quét món tiếp theo'; scanFoot();
   });
+  scanFoot();
 }
 function payQr(id, total, foot) {
   var s = S.settings;
@@ -413,6 +432,7 @@ var A = {
   scanSell: scanSell,
   cart: sheetCart,
   qty: function (e) { var i = +e.dataset.v, l = S.cart[i]; l.q += +e.dataset.n; if (l.q < 1) S.cart.splice(i, 1); cartChanged(); sheetCart(); if (!S.cart.length) { S.disc = 0; S.editing = ''; } },
+  scanQty: function (e) { var i = +e.dataset.v, l = S.cart[i], n = l.q + +e.dataset.n; if (n < 1) { S.cart.splice(i, 1); UI.vuaQuet = ''; cartChanged(); $('#scanmsg').textContent = 'Đã bỏ ' + l.n + '. Quét món tiếp theo'; } else setQty(i, n); scanFoot(); },
   price: function (e) { var l = S.cart[+e.dataset.v]; sheet('Giá bán ' + l.n, '<form data-f="price" data-i="' + e.dataset.v + '">' + fm('Giá cho một món', 'p', l.p, 'Niêm yết ' + vnd(l.lp) + '. Gõ 50 hiểu là 50.000', 'to') + '<div class="nhanh">' + [5, 10, 20].map(function (x) { return Math.round(l.lp * (100 - x) / 1e5) * 1000; }).concat([l.lp]).filter(function (v, i, a) { return v > 0 && a.indexOf(v) === i; }).map(function (v) { return '<button type="button" class="chip" data-a="fill" data-v="' + v + '">' + vnd(v) + '</button>'; }).join('') + '</div><button class="btn full" style="margin-top:14px">Dùng giá này</button></form>'); var i = $('#sheets input'); i.focus(); i.select(); },
   disc: function () { var c = cartTotal(); sheet('Giảm trên tổng đơn', '<form data-f="disc">' + fm('Số tiền giảm', 'd', c.disc, 'Tạm tính ' + vnd(c.sum) + '. Để trống là không giảm', 'to') + '<button class="btn full" style="margin-top:14px">Áp dụng</button></form>'); $('#sheets input').focus(); },
   note: function () { sheet('Ghi chú đơn', '<form data-f="note">' + f('Ghi chú', 'n', S.cartNote, 'maxlength="200" autocomplete="off"') + '<button class="btn full" style="margin-top:14px">Lưu ghi chú</button></form>'); $('#sheets input').focus(); },
@@ -535,11 +555,20 @@ document.addEventListener('click', function (ev) {
 document.addEventListener('submit', function (ev) { ev.preventDefault(); var e = ev.target, d = Object.fromEntries(new FormData(e)); run(function () { return F[e.dataset.f](d, e); }, e.querySelector('.btn:not([type=button])')); });
 document.addEventListener('change', function (ev) {
   var e = ev.target;
+  if (e.dataset.qty !== undefined && UI.sheetKind === 'cart') { var y = $('.sheet>div').scrollTop; setTimeout(function () { if (UI.sheetKind === 'cart') { sheetCart(); $('.sheet>div').scrollTop = y; } }, 150); }
   if (e.dataset.c && C[e.dataset.c]) C[e.dataset.c](e);
   if (e.name === 'g' && $('[data-newgroup]')) $('[data-newgroup]').hidden = e.value !== '+';
   if (e.dataset.money !== undefined && e.value) { e.value = num(money(e.value)); if (e.nextElementSibling && e.nextElementSibling.className === 'xem') e.nextElementSibling.textContent = ''; }
 });
+document.addEventListener('focusin', function (ev) { if (ev.target.dataset.qty !== undefined) { ev.target.select(); if ($('#scanmsg')) $('#scanmsg').textContent = 'Đang nhập số lượng, tạm dừng quét'; } });
+document.addEventListener('focusout', function (ev) {
+  var e = ev.target; if (e.dataset.qty === undefined || !S.cart[+e.dataset.qty]) return;
+  e.value = S.cart[+e.dataset.qty].q; // để trống hoặc gõ 0 thì giữ số cũ
+  if ($('#scanmsg')) $('#scanmsg').textContent = 'Đưa mã vào trong khung';
+});
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.dataset.qty !== undefined) ev.target.blur(); });
 document.addEventListener('input', function (ev) {
+  if (ev.target.dataset.qty !== undefined) { ev.target.value = ev.target.value.replace(/\D/g, ''); if (setQty(+ev.target.dataset.qty, ev.target.value) && $('#scanfoot')) scanTotal(); return; }
   var e = ev.target; if (e.dataset.i && I[e.dataset.i]) I[e.dataset.i](e);
   if (e.dataset.money !== undefined) { var v = e.value.replace(/\D/g, ''); e.value = v ? num(v) : ''; var x = e.nextElementSibling; if (x && x.className === 'xem') x.textContent = v && money(v) !== +v ? 'Hiểu là ' + vnd(money(v)) : ''; }
   if (e.name === 'given') { var g = money(e.value), t = cartTotal().total; $('#thoi').textContent = !g || g >= t ? 'Thối lại ' + vnd(g ? g - t : 0) : 'Còn thiếu ' + vnd(t - g); }

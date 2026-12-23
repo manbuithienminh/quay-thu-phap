@@ -95,7 +95,7 @@ nav button.on{color:var(--cham);background:var(--cham-nhat)}
 .tt-cho{color:#8A5200}.tt-ok{color:var(--ngoc)}.tt-huy{color:var(--do)}
 .qty{display:flex;align-items:center;gap:2px}
 .qty button{width:44px;height:44px;border-radius:50%;font-size:22px;font-weight:600;background:var(--cham-nhat);color:var(--cham-dam)}
-.qty b{min-width:32px;text-align:center}
+.qty input{width:56px;height:46px;text-align:center;font-weight:800;font-size:18px;border:1.5px solid var(--vien);border-radius:14px;background:#fff;margin:0 4px}
 .giasua{border-bottom:2px dotted var(--cham);min-height:32px;font-weight:600;color:var(--cham-dam)}
 .f{display:block;margin-top:14px;font-weight:600;font-size:15px}
 .f small{font-weight:500;color:var(--muc2);display:block}
