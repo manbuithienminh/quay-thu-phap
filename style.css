@@ -158,14 +158,18 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:9px 6px;t
  .sheet{align-items:center}.sheet>div{border-radius:32px}
  .so{grid-template-columns:repeat(3,1fr)}.sheet .so{grid-template-columns:1fr 1fr}
 }
+.trang{position:relative;background:#fff;color:#000;overflow:hidden;margin:0 0 14px;border:1px solid var(--ke);box-sizing:content-box}
+.trang .t{position:absolute;overflow:hidden}.trang .t.v{border:1px dashed #A9A9A9;margin:0 -1px -1px 0}
+.trang .t svg{position:absolute}.trang .t p{position:absolute;margin:0;line-height:1.25}.trang .t span{display:block;white-space:nowrap}
+.keo{display:flex;align-items:center;gap:14px}.keo input[type=range]{flex:1;min-width:0;height:44px;accent-color:var(--cham)}.keo label{display:flex;align-items:center;gap:6px;font-weight:600}.keo .o{width:84px;text-align:center}
+.hangck{display:flex;flex-wrap:wrap;gap:0 22px}.hangck .ck{margin-top:0}
+.dstem>*{gap:10px}.dstem input[type=checkbox]{width:24px;height:24px;accent-color:var(--cham);flex:none}.dstem label{text-align:center;width:66px;flex:none}.dstem label small{font-size:12px;color:var(--muc2);display:block}.dstem .o{text-align:center}.dstem .mo .gt{opacity:.55}
+@media (min-width:960px){.sheet.rong>div{max-width:1120px;padding:0 28px 28px}.tem2{display:grid;grid-template-columns:1fr 1fr;gap:36px}.xemtruoc{position:sticky;top:80px;align-self:start;max-height:calc(94dvh - 110px);overflow-y:auto}}
 #print{display:none}
 @media print{
- @page{size:A4;margin:10mm}
  html,body{background:#fff}body:before,#app,#sheets,#toast,#tip{display:none!important}#print{display:block;color:#000}
- .tem{display:grid;grid-template-columns:repeat(4,1fr)}
- .tem div{border:1px dashed #999;padding:2mm;display:flex;gap:2mm;align-items:center;break-inside:avoid;height:27mm;overflow:hidden;font-size:8.5pt;line-height:1.2}
- .tem .qr{width:21mm;height:21mm;margin:0;flex:none;border-radius:0;box-shadow:none}.tem b{display:block;font-size:8.5pt}
- #print h1{font:700 26pt Charm,serif}#print table{font-size:9.5pt;margin:5mm 0}#print p{margin:1.5mm 0}
+ .giay{--u:1mm}.trang{box-shadow:none!important;border:0!important;margin:0!important;break-after:page}.trang:last-child{break-after:auto}
+ #print h1{font:700 26pt Charm,serif}#print table{font-size:9.5pt;margin:5mm 0}#print p{margin:1.5mm 0}#print .t p{margin:0}
 }
 @media (prefers-reduced-motion:no-preference){.sheet>div{animation:len .24s cubic-bezier(.2,.8,.3,1)}@keyframes len{from{transform:translateY(60px)}}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
