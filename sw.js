@@ -1,7 +1,7 @@
 /* Giữ app chạy được khi mất mạng. Khi sửa file app, tăng số phiên bản này lên. */
-var V = 'quay-8';
+var V = 'quay-10';
 var FILES = ['./', 'index.html', 'style.css', 'core.js', 'app.js', 'banks.js', 'labels.js', 'icons.js', 'lib-jsqr.js', 'lib-qrcode.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
-  'f-charm-latin.woff2', 'f-charm-latin-ext.woff2', 'f-charm-vietnamese.woff2',
+  'f-phudu-latin.woff2', 'f-phudu-latin-ext.woff2', 'f-phudu-vietnamese.woff2',
   'f-onest-latin-500.woff2', 'f-onest-latin-600.woff2', 'f-onest-latin-800.woff2', 'f-onest-latin-ext-500.woff2', 'f-onest-latin-ext-600.woff2', 'f-onest-latin-ext-800.woff2', 'f-onest-vietnamese-500.woff2', 'f-onest-vietnamese-600.woff2', 'f-onest-vietnamese-800.woff2'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); }));

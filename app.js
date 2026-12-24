@@ -39,7 +39,7 @@ function render() {
   if (!isMgr() && ['ban', 'don', 'toi'].indexOf(UI.tab) < 0) UI.tab = 'ban';
   var tabs = isMgr() ? [['ban', 'Bán'], ['don', 'Đơn'], ['xem', 'Tổng quan'], ['kho', 'Kho'], ['them', 'Thêm']] : [['ban', 'Bán'], ['don', 'Đơn'], ['toi', 'Của tôi']];
   var wait = isMgr() ? orders(null).filter(function (o) { return o.st === 'cho'; }).length : 0;
-  var top = '<div><h1>' + esc(UI.tab === 'ban' ? S.settings.stall : UI.tab === 'toi' ? S.user.name : tabs.find(function (t) { return t[0] === UI.tab; })[1]) + '</h1><p>' + thu(bizDay(), 1) + ' ' + dm(bizDay()) + '</p></div>', main = (S.settings.test ? '<div class="thu">Đang chạy thử. Đơn lúc này không tính vào doanh số thật.</div>' : '') + VIEW[UI.tab](), nav = tabs.map(function (t) {
+  var top = VAN.logo + '<div><h1>' + esc(UI.tab === 'ban' ? S.settings.stall : UI.tab === 'toi' ? S.user.name : tabs.find(function (t) { return t[0] === UI.tab; })[1]) + '</h1><p>' + thu(bizDay(), 1) + ' ' + dm(bizDay()) + '</p></div>', main = (S.settings.test ? '<div class="thu">Đang chạy thử. Đơn lúc này không tính vào doanh số thật.</div>' : '') + VIEW[UI.tab](), nav = tabs.map(function (t) {
     return '<button data-a="tab" data-v="' + t[0] + '" class="' + (UI.tab === t[0] ? 'on' : '') + '">' + ico(t[0]) + '<span>' + t[1] + '</span>' + (t[0] === 'don' && wait ? '<span class="dot">' + wait + '</span>' : '') + '</button>';
   }).join('');
   if (!$('#app>main')) { $('#app').innerHTML = '<header></header><main></main><nav></nav>'; render.old = []; }
@@ -60,7 +60,7 @@ function dayStrip(sel) {
 
 /* ================= Vào app ================= */
 function showConnect(msg) {
-  $('#app').innerHTML = '<div class="vao">' + illu('bo') + '<h1>Quầy Thư Pháp</h1><p>Kết nối máy này với Google Sheet của quầy. Chỉ làm một lần.</p>' + (msg ? '<div class="bao do">' + esc(msg) + '</div>' : '') +
+  $('#app').innerHTML = VAN.day + '<div class="vao">' + VAN.logo + '<h1>Quầy Thư Pháp</h1><p>Kết nối máy này với Google Sheet của quầy. Chỉ làm một lần.</p>' + (msg ? '<div class="bao do">' + esc(msg) + '</div>' : '') +
     '<form data-f="connect">' + f('Đường link kết nối', 'link', '', 'autocomplete="off" autocapitalize="off" placeholder="https://script.google.com/..."', 'Quản lý dán link ứng dụng web. Người bán dán link mời.') +
     '<div class="hang"><button class="btn">Kết nối</button></div></form><p style="margin:18px 0 10px" class="phu-chu">Có máy quản lý bên cạnh thì quét mã mời cho nhanh.</p><button class="btn phu full" data-a="scanInvite">Quét mã mời</button></div>';
 }
@@ -71,7 +71,7 @@ async function showLogin(only) {
     UI.login = r.users;
     var list = r.users, note = '';
     if (only && (QUEUE.length || FAILED.length)) { list = list.filter(function (u) { return u.id === only; }); note = '<div class="bao">Máy này còn ' + (QUEUE.length + FAILED.length) + ' thao tác chưa gửi. Hãy đăng nhập lại đúng người để gửi nốt.</div>'; }
-    $('#app').innerHTML = '<div class="vao">' + illu('bo') + '<h1>' + esc(r.stall || 'Quầy Thư Pháp') + '</h1><p>Ai đang bán ở máy này?</p>' + note + '<div class="ten">' +
+    $('#app').innerHTML = VAN.day + '<div class="vao">' + VAN.logo + '<h1>' + esc(r.stall || 'Quầy Thư Pháp') + '</h1><p>Ai đang bán ở máy này?</p>' + note + '<div class="ten">' +
       list.map(function (u) { return '<button class="btn phu" data-a="pickUser" data-v="' + esc(u.id) + '">' + esc(u.name) + '</button>'; }).join('') +
       (list.length ? '' : '<p>Chưa có người dùng. Mở Google Sheet, chọn menu Quầy Thư Pháp, rồi Khởi tạo.</p>') + '</div></div>';
   } catch (e) {
@@ -143,7 +143,7 @@ function sheetCart() {
   }).join('') + '</div>' +
     (c.sum ? '<div class="hang"><button class="btn phu nho" data-a="disc">' + (c.disc ? 'Giảm ' + vnd(c.disc) : 'Giảm trên tổng đơn') + '</button><button class="btn phu nho" data-a="note">' + (S.cartNote ? 'Sửa ghi chú' : 'Ghi chú') + '</button></div>' : '') +
     (S.cartNote ? '<p class="phu-chu" style="margin-top:8px">' + esc(S.cartNote) + '</p>' : '') +
-    '<div class="lieng"><strong>' + (c.total ? vnd(c.total) : 'Tặng') + '</strong><span>' + (off > 0 ? 'Đã bớt ' + vnd(off) : c.gift ? c.gift + ' liễng tặng' : c.n + ' món') + '</span></div>' +
+    '<div class="lieng">' + VAN.treo + '<strong>' + (c.total ? vnd(c.total) : 'Tặng') + '</strong><span>' + (off > 0 ? 'Đã bớt ' + vnd(off) : c.gift ? c.gift + ' liễng tặng' : c.n + ' món') + '</span></div>' +
     (c.total ? '<div class="hang"><button class="btn muc" data-a="cash">Tiền mặt</button><button class="btn" data-a="transfer">Chuyển khoản</button></div>' : '<button class="btn full" data-a="gift">Ghi nhận tặng</button>') +
     '<div class="hang"><button class="btn phu nho" data-a="clearCart">Xoá đơn này</button><button class="btn phu nho" data-a="dong">Chọn thêm món</button></div>', 'cart');
 }
@@ -215,7 +215,7 @@ VIEW.xem = function () {
   var ds = Object.keys(s.days).sort().map(function (d) { var v = s.days[d]; return { l: dm(d), a: v[0], b: v[1], tip: dm(d) + ': bán ' + vnd(v[0]) + ', tuỳ hỷ ' + vnd(v[1]) }; });
   var top = Object.values(s.items).sort(function (a, b) { return b.v - a.v; }).slice(0, 8);
   return '<div class="pad">' + dayStrip(sel) + '<button class="chip ' + (day ? '' : 'on') + '" style="margin-top:10px" data-a="ngay" data-v="all">Cả mùa ' + esc(S.settings.season) + '</button>' +
-    '<div class="lieng"><span class="viet">Tổng thu</span><strong>' + vnd(tot) + '</strong><span>Bán hàng ' + vnd(s.rev) + '</span><span>Tuỳ hỷ ' + (day && !S.donations.some(function (d) { return d.date === day && !!d.test === S.settings.test; }) ? 'chưa nhập' : vnd(s.hy)) + '</span></div>' +
+    '<div class="lieng">' + VAN.treo + '<span class="viet">Tổng thu</span><strong>' + vnd(tot) + '</strong><span>Bán hàng ' + vnd(s.rev) + '</span><span>Tuỳ hỷ ' + (day && !S.donations.some(function (d) { return d.date === day && !!d.test === S.settings.test; }) ? 'chưa nhập' : vnd(s.hy)) + '</span></div>' +
     '<div class="so">' + box('Tiền mặt', vnd(s.tm)) + box('Chuyển khoản', vnd(s.ck), s.cho ? 'Chờ đối soát ' + vnd(s.cho) : '') + box('Liễng tặng', s.gift, s.gift && s.hy ? 'Tuỳ hỷ TB ' + vnd(s.hy / s.gift) : '') + box('Số đơn', s.n) + box('Đã bớt cho khách', vnd(s.off)) + box('Chi phí', vnd(s.chi)) + '</div>' +
     '<p class="phu-chu" style="margin-top:10px">Còn lại sau chi phí: <b>' + vnd(tot - s.chi) + '</b>. Chưa trừ phần của thầy.</p>' +
     '<h3 class="muc-h">Theo hình thức</h3><div class="khung">' + bars(g) + '</div>' +
@@ -233,7 +233,7 @@ function reportText(sel) {
 /* ================= Của tôi (người bán) và chốt ngày ================= */
 VIEW.toi = function () {
   var d = bizDay(), s = stats(d, S.user.id);
-  return '<div class="pad"><div class="lieng"><span class="viet">Hôm nay bán được</span><strong>' + vnd(s.rev) + '</strong><span>' + s.n + ' đơn</span></div><div class="so">' + box('Tiền mặt', vnd(s.tm)) + box('Chuyển khoản', vnd(s.ck)) + box('Liễng tặng', s.gift) + box('Đã bớt', vnd(s.off)) + '</div>' +
+  return '<div class="pad"><div class="lieng">' + VAN.treo + '<span class="viet">Hôm nay bán được</span><strong>' + vnd(s.rev) + '</strong><span>' + s.n + ' đơn</span></div><div class="so">' + box('Tiền mặt', vnd(s.tm)) + box('Chuyển khoản', vnd(s.ck)) + box('Liễng tặng', s.gift) + box('Đã bớt', vnd(s.off)) + '</div>' +
     '<button class="btn full" style="margin-top:16px" data-a="chot">Chốt tiền mặt cuối ngày</button><button class="btn phu full" style="margin-top:10px" data-a="logout">Đăng xuất</button></div>';
 };
 function closing(d, sid) { return S.closings.find(function (c) { return c.date === d && c.sid === sid && !!c.test === S.settings.test; }); }
@@ -310,7 +310,7 @@ function settleData() { var x = S.settleOpt || (S.settleOpt = { pct: '', basis: 
 function settleBody() {
   var r = settleData(), x = r.opt, has = x.pct !== '';
   return '<div class="so" style="margin-top:16px">' + box('Hàng của thầy, giá bán thật', vnd(r.real), has ? 'Gửi thầy ' + vnd(r.payReal) : '') + box('Tính theo giá đề xuất', vnd(r.ref), has ? 'Gửi thầy ' + vnd(r.payRef) : '') + '</div>' + (r.hy ? '<p class="phu-chu" style="margin-top:6px">Cả hai cách đều cộng tuỳ hỷ ' + vnd(r.hy) + ' trước khi nhân tỷ lệ.</p>' : '') +
-    '<div class="lieng"><span>' + (has ? 'Gửi lại thầy ' + esc(String(x.pct).replace('.', ',')) + '%' : 'Nhập tỷ lệ để tính phần của thầy') + '</span><strong>' + (has ? vnd(r.pay) : '…') + '</strong></div>' +
+    '<div class="lieng">' + VAN.treo + '<span>' + (has ? 'Gửi lại thầy ' + esc(String(x.pct).replace('.', ',')) + '%' : 'Nhập tỷ lệ để tính phần của thầy') + '</span><strong>' + (has ? vnd(r.pay) : '…') + '</strong></div>' +
     '<table><tr><td>Bán hàng</td><td>' + vnd(r.st.rev) + '</td></tr>' + (r.mine ? '<tr><td>Trong đó hàng của tôi, không chia</td><td>' + vnd(r.mine) + '</td></tr>' : '') + '<tr><td>Tuỳ hỷ</td><td>' + vnd(r.st.hy) + '</td></tr><tr><td>Chi phí</td><td>-' + vnd(r.st.chi) + '</td></tr><tr><td>Gửi lại thầy</td><td>' + (has ? '-' + vnd(r.pay) : 'chưa tính') + '</td></tr><tr><td><b>Còn lại của tôi</b></td><td><b>' + (has ? vnd(r.keep) : 'chưa tính') + '</b></td></tr></table>' +
     (r.st.cho ? '<div class="bao">Còn ' + vnd(r.st.cho) + ' chuyển khoản chưa đối soát. Nên xác nhận hết trước khi chốt với thầy.</div>' : '');
 }
@@ -465,7 +465,7 @@ var A = {
   gift: function () { return finish('tang'); },
   cash: function () {
     var t = cartTotal().total, o = [t]; [1e4, 2e4, 5e4, 1e5, 2e5, 5e5].forEach(function (b) { var v = Math.ceil(t / b) * b; if (o.indexOf(v) < 0) o.push(v); });
-    sheet('Tiền mặt', '<div class="lieng"><span>Cần thu</span><strong>' + vnd(t) + '</strong></div><form data-f="cash">' + fm('Khách đưa', 'given', 0, 'Để trống nếu khách đưa đủ', 'to') + '<div class="nhanh">' + o.sort(function (a, b) { return a - b; }).slice(0, 6).map(function (v) { return '<button type="button" class="chip" data-a="fill" data-v="' + v + '">' + (v === t ? 'Vừa đủ' : num(v)) + '</button>'; }).join('') + '</div><p id="thoi" style="font-size:22px;font-weight:700;margin:16px 0;text-align:right">Thối lại 0đ</p><button class="btn full">Đã nhận tiền, lưu đơn</button></form><button class="btn phu full nho" style="margin-top:10px" data-a="cart">Quay lại đơn</button>');
+    sheet('Tiền mặt', '<div class="lieng">' + VAN.treo + '<span>Cần thu</span><strong>' + vnd(t) + '</strong></div><form data-f="cash">' + fm('Khách đưa', 'given', 0, 'Để trống nếu khách đưa đủ', 'to') + '<div class="nhanh">' + o.sort(function (a, b) { return a - b; }).slice(0, 6).map(function (v) { return '<button type="button" class="chip" data-a="fill" data-v="' + v + '">' + (v === t ? 'Vừa đủ' : num(v)) + '</button>'; }).join('') + '</div><p id="thoi" style="font-size:22px;font-weight:700;margin:16px 0;text-align:right">Thối lại 0đ</p><button class="btn full">Đã nhận tiền, lưu đơn</button></form><button class="btn phu full nho" style="margin-top:10px" data-a="cart">Quay lại đơn</button>');
   },
   transfer: function () { if (!S.cartId && S.settings.bankAcc) { S.cartId = newOrderId(); save(true).catch(function () {}); } payQr(S.cartId, cartTotal().total, (S.settings.bill ? '<button class="btn full" style="margin-top:14px" data-a="chupBill">' + ico('cam') + 'Khách đã chuyển, chụp bill</button>' + (S.settings.billReq ? '' : '<button class="btn phu full nho" style="margin-top:10px" data-a="paid">Lưu đơn, không chụp</button>') : '<div class="bao">Nhìn màn hình khách báo chuyển thành công rồi mới bấm.</div><button class="btn full" data-a="paid">Khách đã chuyển, lưu đơn</button>') + '<button class="btn phu full nho" style="margin-top:10px" data-a="cart">Quay lại đơn</button>'); },
   paid: function () { return finish('ck'); },
