@@ -65,6 +65,7 @@ nav button.on{color:var(--cham);background:var(--cham-nhat)}
 .btn.phu{background:var(--cham-nhat);color:var(--cham-dam);box-shadow:none}
 .btn.phu:active{background:#D3CCFF}
 .btn.muc{background:var(--muc);box-shadow:0 6px 18px rgba(26,22,64,.24)}
+.btn.xoahang{background:var(--hong-nhat);color:var(--do);box-shadow:none}.btn.xoahang.dam{background:var(--do);color:#fff}
 .btn.nho{min-height:46px;padding:0 14px;font-size:15px}
 .btn[disabled]{opacity:.5}
 .btn.full{width:100%}

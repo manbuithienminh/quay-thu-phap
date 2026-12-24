@@ -275,7 +275,7 @@ function prodForm(p) {
     '<label class="f">Hình thức<select name="t"><option value="ban">Bán</option><option value="tang"' + (x.t === 'tang' ? ' selected' : '') + '>Tặng, khách tuỳ hỷ bỏ thùng</option></select></label>' +
     '<label class="f">Nguồn hàng<select name="src"><option value="thay">Hàng của thầy</option><option value="toi"' + (x.src === 'toi' ? ' selected' : '') + '>Hàng của tôi, không chia</option></select></label>' +
     '<label class="f">Ảnh<small>Chụp hoặc chọn từ máy, không bắt buộc</small><input type="file" accept="image/*" name="img"></label>' + (x.img ? check('noimg', 'Bỏ ảnh hiện tại', false) : '') +
-    '<div id="sizes">' + sizeHtml(0, x) + '</div>' + (isNew ? '<button type="button" class="btn phu full nho" style="margin-top:12px" data-a="addSize">Thêm kích thước</button>' : check('on', 'Đang bán', x.on) + '<button type="button" class="btn phu full nho" style="margin-top:12px" data-a="temMon" data-v="' + esc(p.c) + '">In tem món này</button>') +
+    '<div id="sizes">' + sizeHtml(0, x) + '</div>' + (isNew ? '<button type="button" class="btn phu full nho" style="margin-top:12px" data-a="addSize">Thêm kích thước</button>' : check('on', 'Đang bán', x.on) + '<button type="button" class="btn phu full nho" style="margin-top:12px" data-a="temMon" data-v="' + esc(p.c) + '">In tem món này</button>' + (S.settings.del ? '<button type="button" class="btn xoahang full nho" style="margin-top:12px" data-a="prodDel" data-v="' + esc(p.c) + '">' + ico('trash') + 'Xoá món này</button>' : '')) +
     '<button class="btn full" style="margin-top:18px">Lưu sản phẩm</button></form>');
 }
 var MOVE = { nhap: ['Nhập kho', 'Nhập số lượng vừa nhận. Món không nhập thì để trống.', 'Lưu phiếu nhập'], kiem: ['Kiểm kho', 'Đếm hàng thật rồi nhập số còn lại. App tự ghi phần chênh lệch. Món chưa đếm thì để trống.', 'Lưu kiểm kho'], tra: ['Trả hàng cho thầy', 'Nhập số lượng trả lại.', 'Lưu phiếu trả'] };
@@ -502,6 +502,14 @@ var A = {
 
   prodNew: function () { prodForm(null); },
   prodEdit: function (e) { prodForm(prod(e.dataset.v)); },
+  prodDel: function (e) {
+    var p = prod(e.dataset.v), ten = esc(p.n + (p.s ? ' ' + p.s : '')), nhap = S.received[p.c] || 0;
+    var sold = Object.values(ORD).some(function (o) { return !o.test && o.st !== 'huy' && o.lines.some(function (l) { return l.c === p.c || l.lk === p.c; }); });
+    if (sold) { sheet('Chưa xoá được', '<p><b>' + ten + '</b> đã có đơn bán thật. Xoá đi thì doanh số và phần chia với thầy sẽ sai.</p><p style="margin-top:8px">Ngừng bán thì món này không còn hiện ở màn hình Bán, số liệu cũ vẫn giữ.</p>' + (p.on ? '<button class="btn full" style="margin-top:16px" data-a="prodOff" data-v="' + esc(p.c) + '">Ngừng bán món này</button>' : '')); return; }
+    sheet('Xoá ' + p.n + '?', '<p>Xoá hẳn <b>' + ten + '</b>, mã ' + esc(p.c) + '. Không khôi phục được.</p>' + (nhap ? '<div class="bao">Phiếu nhập kho của món này, tổng ' + nhap + ' cái, cũng bị xoá.</div>' : '') + '<button class="btn xoahang dam full" style="margin-top:16px" data-a="prodDelOk" data-v="' + esc(p.c) + '">' + ico('trash') + 'Xoá hẳn</button>' + (p.on ? '<button class="btn phu full nho" style="margin-top:10px" data-a="prodOff" data-v="' + esc(p.c) + '">Chỉ ngừng bán</button>' : '') + '<button class="btn phu full nho" style="margin-top:10px" data-a="prodEdit" data-v="' + esc(p.c) + '">Quay lại</button>');
+  },
+  prodDelOk: async function (e) { var p = prod(e.dataset.v); if (QUEUE.length) throw new Error('Đợi máy gửi hết đơn rồi hãy xoá.'); await direct('product.del', { c: p.c }); S.cart = S.cart.filter(function (l) { return l.c !== p.c; }); cartChanged(); closeSheet(); toast('Đã xoá ' + p.n); },
+  prodOff: async function (e) { var p = prod(e.dataset.v); await direct('product.save', { items: [Object.assign({}, p, { on: false })] }); closeSheet(); toast(p.n + ' đã ngừng bán'); },
   addSize: function () { var n = $$('#sizes [data-size]').length; $('#sizes').insertAdjacentHTML('beforeend', sizeHtml(n, { track: $('[name=track0]').checked })); $('[name=s' + n + ']').focus(); },
   move: function (e) { moveForm(e.dataset.v); },
   ready: readySheet, expenses: expenseSheet, settle: settleSheet, users: usersSheet, settings: settingsSheet,
