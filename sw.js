@@ -1,5 +1,5 @@
 /* Giữ app chạy được khi mất mạng. Khi sửa file app, tăng số phiên bản này lên. */
-var V = 'quay-10';
+var V = 'quay-11';
 var FILES = ['./', 'index.html', 'style.css', 'core.js', 'app.js', 'banks.js', 'labels.js', 'icons.js', 'lib-jsqr.js', 'lib-qrcode.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'f-phudu-latin.woff2', 'f-phudu-latin-ext.woff2', 'f-phudu-vietnamese.woff2',
   'f-onest-latin-500.woff2', 'f-onest-latin-600.woff2', 'f-onest-latin-800.woff2', 'f-onest-latin-ext-500.woff2', 'f-onest-latin-ext-600.woff2', 'f-onest-latin-ext-800.woff2', 'f-onest-vietnamese-500.woff2', 'f-onest-vietnamese-600.woff2', 'f-onest-vietnamese-800.woff2'];
