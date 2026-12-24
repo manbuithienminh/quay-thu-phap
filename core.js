@@ -116,6 +116,7 @@ function applyLocal(o) {
     var h = d.date + (d.test ? '_thu' : '');
     S.donations = S.donations.filter(function (c) { return c.key !== h; }).concat([{ key: h, date: d.date, amount: d.amount, note: d.note, test: d.test }]);
   } else if (o.t === 'expense.add') { if (!S.expenses.some(function (e) { return e.id === d.id; })) S.expenses.push(d); }
+  else if (o.t === 'expense.share') S.expenses.forEach(function (e) { if (e.id === d.id) e.share = d.share; });
   else if (o.t === 'expense.del') S.expenses = S.expenses.filter(function (e) { return e.id !== d.id; });
 }
 function localOrder(d) {
@@ -243,5 +244,8 @@ function settle(pct, withHy) {
     });
   });
   var s = stats(null), hy = withHy ? s.hy : 0;
-  return { rows: Object.values(by), real: real, ref: ref, mine: mine, hy: hy, st: s, payReal: Math.round((real + hy) * pct / 100), payRef: Math.round((ref + hy) * pct / 100) };
+  // Chi phí chia với nhà cung cấp được trừ trước khi nhân tỷ lệ
+  var chung = S.expenses.reduce(function (t, e) { return t + (e.share ? e.amount : 0); }, 0);
+  function phan(goc) { return Math.max(0, Math.round((goc + hy - chung) * pct / 100)); }
+  return { rows: Object.values(by), real: real, ref: ref, mine: mine, hy: hy, st: s, chung: chung, rieng: s.chi - chung, payReal: phan(real), payRef: phan(ref) };
 }
