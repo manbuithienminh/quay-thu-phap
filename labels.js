@@ -129,10 +129,16 @@ function temSet(e) {
   if (k === 'bo' || k === 'chuaIn') $('#temlist').innerHTML = temList();
   clearTimeout(temSet.t); temSet.t = setTimeout(function () { temPaint(); save(true).catch(function () {}); }, 120);
 }
-A.labels = temSheet;
+/* In riêng vài món: nhớ lựa chọn cũ, lần sau mở In tem từ Kho thì trả lại như trước */
+function temRieng(so) {
+  var o = temOpt(); if (!o.truoc) o.truoc = { bo: o.bo, kieu: o.kieu, sl: Object.assign({}, o.sl) };
+  o.bo = {}; S.products.forEach(function (p) { if (!so[p.c]) o.bo[p.c] = 1; }); o.kieu = 'tay'; Object.assign(o.sl, so);
+  temSheet(); save(true).catch(function () {});
+}
+A.labels = function () { var o = temOpt(); if (o.truoc) { Object.assign(o, o.truoc); delete o.truoc; } temSheet(); };
 A.temKieu = function (e) { temOpt().kieu = e.dataset.v; $('#temopts').innerHTML = temOpts(); $('#temlist').innerHTML = temList(); temPaint(); save(true); };
 A.temAll = function (e) { var o = temOpt(); o.bo = {}; if (!e.dataset.v) S.products.forEach(function (p) { o.bo[p.c] = 1; }); $('#temlist').innerHTML = temList(); temPaint(); save(true); };
-A.temMon = function (e) { var o = temOpt(), c = e.dataset.v; o.bo = {}; S.products.forEach(function (p) { if (p.c !== c) o.bo[p.c] = 1; }); o.kieu = 'tay'; if (!o.sl[c]) o.sl[c] = 1; temSheet(); };
+A.temMon = function (e) { var o = temOpt(), c = e.dataset.v, x = {}; x[c] = o.sl[c] || 1; temRieng(x); };
 A.temIn = async function () {
   await document.fonts.ready;
   var r = temPlan(); if (!r.n) return;
