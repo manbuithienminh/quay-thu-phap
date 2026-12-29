@@ -1,6 +1,6 @@
 'use strict';
 /* Lưu trữ, đồng bộ, VietQR. Phần giao diện nằm ở app.js */
-var S = { api: '', token: '', user: null, device: '', seq: 0, rev: 0, pv: '', settings: null, products: [], stock: {}, received: {}, returned: {}, receipts: [], donations: [], expenses: [], closings: [], users: [], cart: [], disc: 0, cartNote: '', cartId: '', editing: '', floats: {}, lastSync: 0 };
+var S = { api: '', token: '', user: null, device: '', seq: 0, rev: 0, pv: '', settings: null, products: [], stock: {}, received: {}, returned: {}, receipts: [], donations: [], expenses: [], closings: [], tills: [], users: [], cart: [], disc: 0, cartNote: '', cartId: '', editing: '', floats: {}, lastSync: 0 };
 var ORD = {}, QUEUE = [], FAILED = [];
 var NET = { busy: false, err: '', again: false };
 
@@ -111,8 +111,14 @@ function applyLocal(o) {
   else if (o.t === 'bill.add') { if (ORD[d.id]) ORD[d.id].bill = 1; }
   else if (o.t === 'shift.close') {
     var k = d.date + '_' + S.user.id + (d.test ? '_thu' : '');
-    S.closings = S.closings.filter(function (c) { return c.key !== k; }).concat([{ key: k, date: d.date, sid: S.user.id, seller: S.user.name, float: d.float, cash: d.cash, counted: d.counted, diff: d.counted - d.float - d.cash, note: d.note, test: d.test }]);
-  } else if (o.t === 'donation.set') {
+    S.closings = S.closings.filter(function (c) { return c.key !== k; }).concat([{ key: k, date: d.date, sid: S.user.id, seller: S.user.name, float: d.float, cash: d.cash, counted: d.counted, diff: d.counted - d.float - d.cash, note: d.note, test: d.test, move: d.move || 0 }]);
+  } else if (o.t === 'till.open') {
+    var kd = d.date + '_' + S.user.id + (d.test ? '_thu' : '');
+    S.tills = S.tills.filter(function (x) { return x.id !== kd; }).concat([{ id: kd, date: d.date, time: hm(Date.now()), sid: S.user.id, seller: S.user.name, kind: 'dau', amount: d.amount, why: '', test: d.test }]);
+  } else if (o.t === 'till.move') {
+    if (!S.tills.some(function (x) { return x.id === d.id; })) S.tills.push({ id: d.id, date: d.date, time: d.time, sid: S.user.id, seller: S.user.name, kind: d.dir, amount: d.amount, why: d.why, test: d.test });
+  } else if (o.t === 'till.del') S.tills = S.tills.filter(function (x) { return x.id !== d.id; });
+  else if (o.t === 'donation.set') {
     var h = d.date + (d.test ? '_thu' : '');
     S.donations = S.donations.filter(function (c) { return c.key !== h; }).concat([{ key: h, date: d.date, amount: d.amount, note: d.note, test: d.test }]);
   } else if (o.t === 'expense.add') { if (!S.expenses.some(function (e) { return e.id === d.id; })) S.expenses.push(d); }
@@ -137,7 +143,7 @@ async function enqueue(ops) {
 }
 function applyPull(r) {
   var seasonChanged = S.settings && S.settings.season !== r.settings.season;
-  S.settings = r.settings; S.user = r.user; S.stock = r.stock; S.closings = r.closings;
+  S.settings = r.settings; S.user = r.user; S.stock = r.stock; S.closings = r.closings; S.tills = r.tills || [];
   if (r.products) S.products = r.products;
   S.pv = r.pv;
   if (r.full || seasonChanged) ORD = {};
@@ -191,6 +197,14 @@ async function direct(t, d) {
 }
 
 /* ---- Tính toán ---- */
+// Két của một người trong ngày: phải có = đầu ngày + bán tiền mặt + bỏ thêm - rút ra
+function ket(d, sid) {
+  var l = S.tills.filter(function (x) { return x.date === d && x.sid === sid && !!x.test === S.settings.test; }), dau = l.find(function (x) { return x.kind === 'dau'; });
+  var c = S.closings.find(function (x) { return x.date === d && x.sid === sid && !!x.test === S.settings.test; }), r = { co: !!(dau || c), dau: dau ? dau.amount : c ? c.float : 0, vao: 0, ra: 0, tm: stats(d, sid).tm, moves: l.filter(function (x) { return x.kind !== 'dau'; }), chot: c };
+  r.moves.forEach(function (x) { r[x.kind] += x.amount; });
+  r.phai = r.dau + r.tm + r.vao - r.ra; r.lech = c ? c.counted - r.phai : 0;
+  r.cu = !!c && c.float + c.cash + (c.move || 0) !== r.phai; return r;
+}
 function stockOf(c) {
   var n = S.stock[c] || 0;
   var added = {};

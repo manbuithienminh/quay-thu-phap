@@ -31,7 +31,7 @@ function netHtml() {
 function onData() {
   if (!S.token) { if (S.user) { closeSheet(1); showLogin(S.user.id); } return; }
   render();
-  if (UI.sheetKind === 'chot') A.chot();
+  if (UI.sheetKind === 'chot') A.chot(); else if (UI.sheetKind === 'ket') { var y = $('.sheet>div').scrollTop; ketSheet(); $('.sheet>div').scrollTop = y; }
 }
 function render() {
   if (!S.token || !S.settings) return;
@@ -122,7 +122,7 @@ VIEW.ban = function () {
   var g = groupsInUse(), c = cartTotal();
   return '<div class="chips"><button class="chip ' + (UI.group ? '' : 'on') + '" data-a="group" data-v="">Tất cả</button>' + g.map(function (x) { return '<button class="chip ' + (UI.group === x ? 'on' : '') + '" data-a="group" data-v="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
     (S.products.length > 12 ? '<div style="padding:0 16px 12px"><input class="o" type="search" placeholder="Tìm tên hoặc mã" aria-label="Tìm món" data-i="tim" value="' + esc(UI.q) + '"></div>' : '') +
-    '<div id="luoi">' + gridHtml() + '</div>' +
+    (S.settings.ket && !ket(bizDay(), S.user.id).co ? '<div class="nhacket"><span>Chưa nhập tiền két đầu ngày</span><button data-a="ketDau">Nhập</button></div>' : '') + '<div id="luoi">' + gridHtml() + '</div>' +
     '<div class="bar"><button class="btn muc quet" data-a="scanSell">' + ico('scan') + 'Quét tem</button>' + (c.n ? '<button class="btn gio" data-a="cart"><span>' + c.n + ' món</span><span>' + (c.total ? vnd(c.total) : 'Tặng') + '</span></button>' : '') + '</div>';
 };
 function cartChanged() { S.cartId = ''; save(true).catch(function () {}); }
@@ -234,23 +234,38 @@ function reportText(sel) {
 VIEW.toi = function () {
   var d = bizDay(), s = stats(d, S.user.id);
   return '<div class="pad"><div class="lieng">' + VAN.treo + '<span class="viet">Hôm nay bán được</span><strong>' + vnd(s.rev) + '</strong><span>' + s.n + ' đơn</span></div><div class="so">' + box('Tiền mặt', vnd(s.tm)) + box('Chuyển khoản', vnd(s.ck)) + box('Liễng tặng', s.gift) + box('Đã bớt', vnd(s.off)) + '</div>' +
-    '<button class="btn full" style="margin-top:16px" data-a="chot">Chốt tiền mặt cuối ngày</button><button class="btn phu full" style="margin-top:10px" data-a="logout">Đăng xuất</button></div>';
+    ketThe(d) + '<button class="btn full" style="margin-top:16px" data-a="chot">Chốt tiền mặt cuối ngày</button><button class="btn phu full" style="margin-top:10px" data-a="logout">Đăng xuất</button></div>';
 };
 function closing(d, sid) { return S.closings.find(function (c) { return c.date === d && c.sid === sid && !!c.test === S.settings.test; }); }
 function diffHtml(n) { return n === 0 ? '<span class="tt-ok">Khớp</span>' : '<span class="tt-huy">' + (n > 0 ? 'Thừa ' : 'Thiếu ') + vnd(Math.abs(n)) + '</span>'; }
 function chotHtml(d) {
-  var me = stats(d, S.user.id), c = closing(d, S.user.id), h = '';
-  h += '<label class="f" style="margin-top:0">Ngày<select data-c="chotDay">' + dayOptions(d) + '</select></label>';
-  h += '<h3 class="muc-h">Tiền mặt của ' + esc(S.user.name) + '</h3><p>App ghi nhận bán tiền mặt: <b>' + vnd(me.tm) + '</b></p>' + (c ? '<div class="bao">Đã chốt: đếm được ' + vnd(c.counted) + '. ' + diffHtml(c.counted - c.float - me.tm) + (c.cash !== me.tm ? '<br>Có đơn thay đổi sau khi chốt, nên đếm và chốt lại.' : '') + '</div>' : '') + '<button class="btn full" style="margin-top:10px" data-a="chotForm" data-v="' + d + '">' + (c ? 'Chốt lại' : 'Đếm và chốt') + '</button>';
+  var k = ket(d, S.user.id), h = '<label class="f" style="margin-top:0">Ngày<select data-c="chotDay">' + dayOptions(d) + '</select></label>';
+  h += '<h3 class="muc-h">Tiền mặt của ' + esc(S.user.name) + '</h3>' + ketBang(k) + (k.chot ? '<div class="bao">Đã chốt: đếm được ' + vnd(k.chot.counted) + '. ' + diffHtml(k.lech) + (k.cu ? '<br>Có đơn hoặc tiền két thay đổi sau khi chốt, nên đếm và chốt lại.' : '') + '</div>' : '') + '<button class="btn full" style="margin-top:12px" data-a="chotForm" data-v="' + d + '">' + (k.chot ? 'Chốt lại' : 'Đếm và chốt') + '</button>';
   if (!isMgr()) return h;
   var hy = S.donations.find(function (x) { return x.date === d && !!x.test === S.settings.test; }), all = stats(d);
   h += '<h3 class="muc-h">Thùng tuỳ hỷ</h3><p>' + (hy ? 'Đã nhập: <b>' + vnd(hy.amount) + '</b>.' : 'Chưa nhập.') + ' Hôm đó tặng ' + all.gift + ' liễng.</p><button class="btn full" style="margin-top:10px" data-a="hyForm" data-v="' + d + '">' + (hy ? 'Sửa số tuỳ hỷ' : 'Nhập tiền đếm được') + '</button>';
-  h += '<h3 class="muc-h">Các người bán</h3><div class="ds">' + (S.users.filter(function (u) { return stats(d, u.id).n || closing(d, u.id); }).map(function (u) {
-    var s = stats(d, u.id), k = closing(d, u.id); return '<div><div class="gt"><b>' + esc(u.name) + '</b><small>Tiền mặt ' + vnd(s.tm) + (k ? ', tiền lẻ đầu ca ' + vnd(k.float) + ', đếm ' + vnd(k.counted) : '') + '</small></div><div class="ph">' + (k ? diffHtml(k.counted - k.float - s.tm) : 'Chưa chốt') + '</div></div>';
+  h += '<h3 class="muc-h">Các người bán</h3><div class="ds">' + (S.users.filter(function (u) { var q = ket(d, u.id); return stats(d, u.id).n || q.co || q.moves.length; }).map(function (u) {
+    var q = ket(d, u.id); return '<div><div class="gt"><b>' + esc(u.name) + '</b><small>Phải có ' + vnd(q.phai) + ': ' + ketTom(q) + '</small>' + (q.chot ? '<small>Đếm được ' + vnd(q.chot.counted) + (q.cu ? ', có thay đổi sau khi chốt' : '') + '</small>' : '') + '</div><div class="ph">' + (q.chot ? diffHtml(q.lech) : 'Chưa chốt') + '</div></div>';
   }).join('') || '<div>Chưa có ai bán trong ngày này.</div>') + '</div>';
   if (all.choN) h += '<div class="bao">' + all.choN + ' đơn chuyển khoản, ' + vnd(all.cho) + ', chưa đối soát. <button class="giasua" data-a="goCho">Mở danh sách</button></div>';
   return h;
 }
+
+/* ================= Tiền két ================= */
+function ketTom(k) { return (k.co ? 'đầu ngày ' + vnd(k.dau) : 'chưa nhập đầu ngày') + ', bán ' + vnd(k.tm) + (k.vao ? ', bỏ thêm ' + vnd(k.vao) : '') + (k.ra ? ', rút ra ' + vnd(k.ra) : ''); }
+function ketBang(k) {
+  return '<table>' + dongTien('Tiền két đầu ngày', k.co ? vnd(k.dau) : 'chưa nhập') + dongTien('Bán tiền mặt', vnd(k.tm)) + (k.vao ? dongTien('Bỏ thêm', vnd(k.vao)) : '') + (k.ra ? dongTien('Rút ra', tru(k.ra)) : '') + dongTien('Trong két phải có', vnd(k.phai), 1) + '</table>';
+}
+function ketSheet() {
+  var d = bizDay(), k = ket(d, S.user.id);
+  sheet('Tiền két hôm nay', '<div class="lieng">' + VAN.treo + '<span>Két của ' + esc(S.user.name) + ' phải có</span><strong>' + vnd(k.phai) + '</strong></div>' + ketBang(k) +
+    '<button class="btn full" style="margin-top:14px" data-a="ketDau">' + (k.co ? 'Sửa tiền đầu ngày' : 'Nhập tiền đầu ngày') + '</button><div class="hang"><button class="btn phu" data-a="ketMove" data-v="vao">Bỏ thêm</button><button class="btn phu" data-a="ketMove" data-v="ra">Rút ra</button></div>' +
+    (k.moves.length ? '<h3 class="muc-h">Đã bỏ thêm, rút ra</h3><div class="ds">' + k.moves.map(function (m) { return '<div><div class="gt"><b>' + (m.kind === 'ra' ? 'Rút ra' : 'Bỏ thêm') + '</b><small>' + esc(m.time) + (m.why ? ', ' + esc(m.why) : '') + '</small></div><div class="ph">' + (m.kind === 'ra' ? '-' : '+') + vnd(m.amount) + '</div><button class="dong" data-a="ketXoa" data-v="' + esc(m.id) + '">Xoá</button></div>'; }).join('') + '</div>' : '') +
+    '<p class="phu-chu" style="margin-top:12px">Tiền két chỉ để thối, không tính vào doanh thu, tuỳ hỷ hay phần chia với nhà cung cấp.</p><button class="btn phu full nho" style="margin-top:12px" data-a="chotNay">Đếm và chốt cuối ngày</button>' +
+    (isMgr() ? '<h3 class="muc-h">Két của mọi người</h3><div class="ds">' + S.users.filter(function (u) { return u.active; }).map(function (u) { var q = ket(d, u.id); return '<div><div class="gt"><b>' + esc(u.name) + '</b><small>' + ketTom(q) + '</small></div><div class="ph">' + vnd(q.phai) + '</div></div>'; }).join('') + '</div>' : ''), 'ket');
+}
+function ketThe(d) { if (!S.settings.ket) return ''; var k = ket(d, S.user.id); return '<div class="ds" style="margin-top:14px"><button data-a="ket"><span class="vien t-nep">' + ico('ket') + '</span><span class="gt"><b>Tiền két</b><small>' + ketTom(k) + '</small></span><span class="ph">' + vnd(k.phai) + '</span></button></div>'; }
+function ketCo() { if (S.settings.ket) return true; toast('Quản lý cần cập nhật Code.gs, chạy Khởi tạo và triển khai phiên bản mới để dùng tiền két.', 1); return false; }
 
 /* ================= Kho ================= */
 VIEW.kho = function () {
@@ -289,9 +304,9 @@ function moveForm(k) {
 }
 /* ================= Thêm ================= */
 VIEW.them = function () {
-  var tint = { ready: 'pt', chot: 'nep', expenses: 'ln', settle: 'lieng', users: 'quat', invite: 'bo', settings: 'khac', logout: 'khac' };
+  var tint = { ready: 'pt', ket: 'ln', chot: 'nep', expenses: 'ln', settle: 'lieng', users: 'quat', invite: 'bo', settings: 'khac', logout: 'khac' };
   function it(a, t, s) { return '<button data-a="' + a + '"><span class="vien t-' + tint[a] + '">' + ico(a) + '</span><span class="gt"><b>' + t + '</b><small>' + s + '</small></span><svg class="ic next" viewBox="0 0 24 24" aria-hidden="true">' + ICONS.next + '</svg></button>'; }
-  return '<div class="pad"><h3 class="muc-h">Mỗi ngày</h3><div class="ds">' + it('ready', 'Kiểm tra trước giờ bán', 'Giá, tồn kho, tem, tài khoản ngân hàng') + it('chot', 'Chốt cuối ngày', 'Tiền mặt từng người, thùng tuỳ hỷ') + it('expenses', 'Chi phí', 'Giấy, mực, thuê chỗ, ăn uống, đi lại') + '</div>' +
+  return '<div class="pad"><h3 class="muc-h">Mỗi ngày</h3><div class="ds">' + it('ready', 'Kiểm tra trước giờ bán', 'Giá, tồn kho, tem, tài khoản ngân hàng') + it('ket', 'Tiền két', 'Tiền mặt để thối, bỏ thêm, rút ra') + it('chot', 'Chốt cuối ngày', 'Tiền mặt từng người, thùng tuỳ hỷ') + it('expenses', 'Chi phí', 'Giấy, mực, thuê chỗ, ăn uống, đi lại') + '</div>' +
     '<h3 class="muc-h">Cuối mùa</h3><div class="ds">' + it('settle', 'Tổng kết và chia với nhà cung cấp', 'Nhập tỷ lệ, lập phiếu quyết toán') + '</div>' +
     '<h3 class="muc-h">Thiết lập</h3><div class="ds">' + it('users', 'Người bán', S.users.filter(function (u) { return u.active; }).length + ' người đang hoạt động') + it('invite', 'Mời máy khác', 'Hiện mã để người bán quét') + it('settings', 'Cài đặt', 'Ngân hàng, tên quầy, chạy thử, mùa bán') + it('logout', 'Đăng xuất', esc(S.user.name) + ', máy số ' + esc(S.device)) + '</div></div>';
 };
@@ -461,7 +476,7 @@ var A = {
     if (QUEUE.length || FAILED.length) { toast('Còn thao tác chưa gửi lên Sheet. Có mạng rồi hãy đăng xuất.', 1); return; }
     if (!confirm('Đăng xuất khỏi máy này?')) return;
     var keep = { api: S.api, device: S.device, seq: S.seq };
-    Object.assign(S, { token: '', user: null, rev: 0, pv: '', settings: null, products: [], stock: {}, received: {}, returned: {}, receipts: [], donations: [], expenses: [], closings: [], users: [], cart: [], disc: 0, cartNote: '', cartId: '', editing: '', settleOpt: null }, keep); ORD = {}; UI.tab = 'ban';
+    Object.assign(S, { token: '', user: null, rev: 0, pv: '', settings: null, products: [], stock: {}, received: {}, returned: {}, receipts: [], donations: [], expenses: [], closings: [], tills: [], users: [], cart: [], disc: 0, cartNote: '', cartId: '', editing: '', settleOpt: null }, keep); ORD = {}; UI.tab = 'ban';
     await save(); closeSheet(1); showLogin();
   },
 
@@ -517,7 +532,15 @@ var A = {
   report: async function (e) { var t = reportText(e.dataset.v); if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (x) { if (x.name === 'AbortError') return; } } await navigator.clipboard.writeText(t); toast('Đã sao chép báo cáo, dán vào Zalo là gửi được'); },
 
   chot: function () { UI.chotDay = UI.chotDay || bizDay(); sheet('Chốt cuối ngày', chotHtml(UI.chotDay), 'chot'); },
-  chotForm: function (e) { var d = e.dataset.v, s = stats(d, S.user.id), c = closing(d, S.user.id); sheet('Đếm tiền mặt ' + dm(d), '<form data-f="chot" data-d="' + d + '">' + fm('Tiền lẻ đầu ca', 'float', c ? c.float : S.floats[d], 'Tiền mang theo để thối, không tính là doanh thu') + fm('Tổng tiền mặt đếm được', 'counted', c ? c.counted : 0, 'Gồm cả tiền lẻ đầu ca. App tính phải có: tiền lẻ + ' + vnd(s.tm), 'to') + f('Ghi chú', 'note', c ? c.note : '', 'autocomplete="off"') + '<button class="btn full" style="margin-top:14px">Chốt</button></form>'); },
+  chotForm: function (e) { var d = e.dataset.v, k = ket(d, S.user.id), c = k.chot; sheet('Đếm tiền mặt ' + dm(d), '<form data-f="chot" data-d="' + d + '">' + f('Tiền két đầu ngày', 'float', k.co ? num(k.dau) : S.floats[d] ? num(S.floats[d]) : '', 'inputmode="numeric" autocomplete="off" data-money', 'Tiền mang theo để thối, không tính là doanh thu') + '<div id="ketphai" style="margin-top:14px" data-d="' + d + '">' + ketBang(k) + '</div>' + fm('Tổng tiền mặt đếm được', 'counted', c ? c.counted : 0, 'Đếm hết tiền mặt đang giữ, gồm cả tiền thối', 'to') + f('Ghi chú', 'note', c ? c.note : '', 'autocomplete="off"') + '<button class="btn full" style="margin-top:14px">Chốt</button></form>'); },
+  ket: function () { if (ketCo()) ketSheet(); },
+  chotNay: function () { UI.chotDay = bizDay(); A.chot(); },
+  ketDau: function () { if (!ketCo()) return; var k = ket(bizDay(), S.user.id); sheet('Tiền két đầu ngày', '<form data-f="ketDau">' + f('Tiền mang theo để thối', 'amount', k.co ? num(k.dau) : '', 'inputmode="numeric" autocomplete="off" data-money class="to"', 'Đếm hết tiền lẻ đang giữ của riêng ' + esc(S.user.name) + '. Không mang theo thì gõ 0') + '<button class="btn full" style="margin-top:14px">Lưu tiền két</button></form>'); $('#sheets input').focus(); },
+  ketMove: function (e) {
+    if (!ketCo()) return; var ra = e.dataset.v === 'ra', l = ra ? ['Nộp cho quản lý', 'Đưa bớt cho người bán khác', 'Chi tiền cho quầy', 'Khác'] : ['Thêm tiền lẻ', 'Nhận từ quản lý', 'Nhận từ người bán khác', 'Khác'];
+    sheet(ra ? 'Rút tiền ra khỏi két' : 'Bỏ thêm tiền vào két', '<form data-f="ketMove" data-dir="' + e.dataset.v + '" data-id="' + uid() + '">' + fm('Số tiền', 'amount', 0, '', 'to') + '<label class="f">Lý do<select name="why">' + l.map(function (x) { return '<option>' + x + '</option>'; }).join('') + '</select></label>' + f('Ghi chú', 'note', '', 'maxlength="80" autocomplete="off"') + (ra ? '<p class="phu-chu" style="margin-top:10px">Nếu rút ra để chi cho quầy, quản lý vẫn cần ghi khoản đó trong Chi phí.</p>' : '') + '<button class="btn full" style="margin-top:14px">' + (ra ? 'Ghi rút ra' : 'Ghi bỏ thêm') + '</button></form><button class="btn phu full nho" style="margin-top:10px" data-a="ket">Quay lại</button>'); $('#sheets input').focus();
+  },
+  ketXoa: async function (e) { if (!confirm('Xoá dòng này khỏi tiền két?')) return; await enqueue([op('till.del', { id: e.dataset.v })]); ketSheet(); },
   hyForm: function (e) { var d = e.dataset.v, h = S.donations.find(function (x) { return x.date === d && !!x.test === S.settings.test; }); sheet('Thùng tuỳ hỷ ' + dm(d), '<form data-f="hy" data-d="' + d + '">' + fm('Tổng tiền trong thùng', 'amount', h ? h.amount : 0, 'Đếm hết thùng rồi nhập một số tổng', 'to') + f('Ghi chú', 'note', h ? h.note : '', 'autocomplete="off"') + '<button class="btn full" style="margin-top:14px">Lưu số tuỳ hỷ</button></form>'); },
 
   prodNew: function () { prodForm(null); },
@@ -606,7 +629,15 @@ var F = {
   note: function (d) { S.cartNote = d.n.trim(); save(true); sheetCart(); },
   cash: function (d) { var g = money(d.given), t = cartTotal().total; if (g && g < t) { toast('Khách đưa thiếu ' + vnd(t - g) + '.', 1); return; } return finish('tm'); },
   void: async function (d, e) { await enqueue([op('order.void', { id: e.dataset.id, why: d.why })]); closeSheet(); toast('Đã huỷ đơn ' + e.dataset.id); },
-  chot: async function (d, e) { if (d.counted === '') { toast('Nhập số tiền đếm được.', 1); return; } var day = e.dataset.d, fl = money(d.float); S.floats[day] = fl; await enqueue([op('shift.close', { date: day, float: fl, cash: stats(day, S.user.id).tm, counted: money(d.counted), note: d.note, test: S.settings.test })]); A.chot(); },
+  chot: async function (d, e) {
+    if (d.counted === '') { toast('Nhập số tiền đếm được.', 1); return; }
+    var day = e.dataset.d, fl = money(d.float), k = ket(day, S.user.id), ops = [], t = S.settings.test; S.floats[day] = fl;
+    if (S.settings.ket && (fl !== k.dau || !k.co)) ops.push(op('till.open', { date: day, amount: fl, test: t }));
+    ops.push(op('shift.close', { date: day, float: fl, cash: k.tm, move: k.vao - k.ra, counted: money(d.counted), note: d.note, test: t }));
+    await enqueue(ops); A.chot();
+  },
+  ketDau: async function (d) { if (d.amount === '') { toast('Nhập số tiền, không mang theo thì gõ 0.', 1); return; } await enqueue([op('till.open', { date: bizDay(), amount: money(d.amount), test: S.settings.test })]); ketSheet(); toast('Đã lưu tiền két đầu ngày'); },
+  ketMove: async function (d, e) { var a = money(d.amount); if (!a) { toast('Nhập số tiền.', 1); return; } await enqueue([op('till.move', { id: 'KET' + e.dataset.id, date: bizDay(), time: hm(Date.now()), dir: e.dataset.dir, amount: a, why: d.why + (d.note.trim() ? ', ' + d.note.trim() : ''), test: S.settings.test })]); ketSheet(); toast('Đã ghi tiền két'); },
   hy: async function (d, e) { if (d.amount === '') { toast('Nhập số tiền trong thùng.', 1); return; } await enqueue([op('donation.set', { date: e.dataset.d, amount: money(d.amount), note: d.note, test: S.settings.test })]); A.chot(); },
   expense: async function (d, e) { if (d.share && !S.settings.chiChia) { toast('Cần cập nhật Code.gs và triển khai phiên bản mới để dùng phần này.', 1); return; } if (!money(d.amount)) { toast('Nhập số tiền.', 1); return; } await enqueue([op('expense.add', { id: e.dataset.id, date: d.date, cat: d.cat, amount: money(d.amount), note: d.note, share: !!d.share })]); expenseSheet(); toast('Đã thêm khoản chi'); },
   product: async function (d, e, nut) {
@@ -685,6 +716,7 @@ document.addEventListener('input', function (ev) {
   if (e.dataset.money !== undefined) { var v = e.value.replace(/\D/g, ''); e.value = v ? num(v) : ''; var x = e.nextElementSibling; if (x && x.className === 'xem') x.textContent = v && money(v) !== +v ? 'Hiểu là ' + vnd(money(v)) : ''; }
   // Có nhập số lượng thì bật sẵn theo dõi tồn kho, người dùng vẫn bỏ được
   if (e.dataset.slnhap !== undefined) { e.value = e.value.replace(/\D/g, ''); if (+e.value && !e.dataset.daBat) { e.dataset.daBat = 1; $('[name=track' + e.dataset.slnhap + ']').checked = true; } }
+  if (e.name === 'float' && $('#ketphai')) { var kq = ket($('#ketphai').dataset.d, S.user.id), mo = money(e.value); kq.phai += mo - kq.dau; kq.dau = mo; kq.co = true; $('#ketphai').innerHTML = ketBang(kq); }
   if (e.name === 'given') { var g = money(e.value), t = cartTotal().total; $('#thoi').textContent = !g || g >= t ? 'Thối lại ' + vnd(g ? g - t : 0) : 'Còn thiếu ' + vnd(t - g); }
 });
 function tipAt(ev) { var e = ev.target.closest && ev.target.closest('[data-tip]'), t = $('#tip'); if (!e) { t.style.opacity = 0; return; } t.textContent = e.dataset.tip; t.style.opacity = 1; t.style.left = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, ev.clientX - t.offsetWidth / 2)) + 'px'; t.style.top = Math.max(8, ev.clientY - t.offsetHeight - 16) + 'px'; }
